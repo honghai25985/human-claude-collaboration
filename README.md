@@ -945,9 +945,13 @@ The file grows by one fact at a time, when a phase produces a fact Claude would 
 | 7 Review | A new rule line only when the same review finding appears twice; move it to the matching rule file if it is language-specific | Repeated findings show what Claude keeps getting wrong |
 | 8 Deployment | Release and deploy commands, environment names (never secrets), rollback pointer | Release process is yours |
 
+- In Phase 3, record the chosen language and framework, and where each kind of fact belongs.
 - After Phase 3, delete rule files for languages you do not use.
+- In Phase 4, add `## Sibling checkouts` only if the work spans several repositories.
 - The plan lives in `docs/plans/<feature>.md`.
-- Put test hosts and variable names in `CLAUDE.local.md`.
+- In Phase 6, put test hosts and variable names in `CLAUDE.local.md`.
+- Put team-wide test instructions in `docs/running-tests.md`, linked from `## Commands`.
+- The rules already hold the tag convention and traceability link.
 
 Housekeeping at every phase boundary, before `/clear`:
 
@@ -1032,8 +1036,12 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 `design.md` limits functions to 40 lines, 3 nesting levels, 4 parameters and complexity 10.
 
 - `code-docs.md` asks for file headers, item documentation, comments that explain why, and named constants.
-- `git.md` asks for one branch per change, complete commits, and gates before a push.
+- `git.md` asks for one branch per change and gates before a push.
+- Claude commits complete work at the end of each turn without being asked.
+- Claude pushes only when asked, and never uses `--no-verify`.
 - The hook sends findings back to Claude. It skips linters that are not installed.
+- The hook runs `ruff`, `mypy --strict`, `clang-tidy` or `cargo clippy` for code.
+- It runs project `eslint`, `shellcheck`, `yamllint --strict` or `markdownlint-cli2` for other files.
 
 > [!NOTE]
 > Why this matters for cost: every session pays for the always-loaded rules.
@@ -1203,7 +1211,9 @@ flowchart TB
 ### Other specific rules
 
 1. **Plugins you do not use still cost tokens.**<br/>Disable plugins, skills, and MCP servers a project does not need.
-2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. Delete unused rules, because they also load every session.
+2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines.
+   - An `@file` import loads the whole file every session, so import only what every session needs.
+   - Delete unused rules from the always-loaded files.
 3. **Reference files; do not paste them.**<br/>Say "read `docs/x.md`", not the content. Point at a log path instead of pasting the log.
 4. **Limit answer sizes in the prompt.**<br/>"Under 300 words", "findings only", "diff only, no explanation".
 5. **Look up code with `codegraph_explore` first.**<br/>If you must read a file, read the line range.
@@ -1222,7 +1232,9 @@ flowchart TB
 | Conflict | Resolution |
 |----------|------------|
 | Ponytail prefers few comments, and `code-docs.md` requires documentation | Ponytail decides what to build; `code-docs.md` decides how to document it |
-| Ponytail and TDD differ on trivial changes | Use TDD for real logic and one small check otherwise |
+| Ponytail and TDD differ on trivial changes | Use TDD for branches, parsing, money or security, else one small check |
 | Brainstorming commits specs to `docs/superpowers/specs/` | Keep them there; reference them from `docs/requirements.md` |
 | Superpowers skills may suggest commits; `git.md` requires complete commits with clean lint and passing tests, and a clean review before a push | `git.md` wins |
 | `docs.md` forbids describing plans or ideas; vision, plans, and ADRs do | `docs.md` exempts plans, specs, ADRs and the vision document |
+
+Do not add code only to document it. Relax `code-docs.md` if the team finds it too heavy.
