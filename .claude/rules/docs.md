@@ -59,6 +59,17 @@ GitHub-supported Mermaid, no styling or HTML labels: `flowchart` for components 
 ## Examples and links
 - Minimal working examples on real project APIs. State file location, run context, prerequisites, expected result. Label pseudocode. Define placeholders first. No secrets. Explain risk before destructive commands. Language tag on every fence. Link to repo files instead of copying large blocks.
 - Relative links inside the repo; descriptive link text; verify paths and anchors exist. Never claim unchecked external links are verified. 
+
+## Document review
+
+Every change to any Markdown file passes step 1 before a push, including the files the scope line above excludes. A change to a process guide or to setup instructions also passes steps 2 and 3. A typo fix needs only step 1.
+
+1. Checks: run `python3 .claude/scripts/check_docs.py`. No link or diagram problem may remain, and no lint finding that the change adds. Compare with the output on `main` to tell which findings are new. A check reported as SKIPPED did not run: install the tool, or ask the user to accept the skip.
+2. Accuracy: a subagent checks each claim, command and diagram against the repository and the rules.
+3. Walkthrough: a fresh subagent follows the document as a new reader. It reports where it gets stuck, what contradicts something else and which decision has no next step.
+
+A finding blocks when the change causes a wrong claim, a contradiction or a decision with no next step. Fix blocking findings, then rerun only the step that found them. File the other findings as GitHub Issues.
+
 ## Before finishing
 - Reread the changed text and split anything over the Readability limits.
 - Check claims against evidence, every open point filed as an issue, TOC completeness, links and images, example/interface match, and Markdown/Mermaid validity.

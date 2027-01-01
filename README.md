@@ -59,6 +59,7 @@ In practice:
 > [!NOTE]
 > In sequence diagrams, columns are actors and arrows are pieces of work.
 > An arrow from Human to Human is work only a person can do. `Gate N` marks the approval that closes a phase.
+> The document review in the diagrams applies only when Markdown files changed.
 
 ## Skills and workflow
 
@@ -76,6 +77,7 @@ In practice:
 | CodeGraph | Symbol and call-path index; `codegraph_explore` tool over the Model Context Protocol (MCP) | <https://github.com/colbymchenry/codegraph> |
 | RTK | CLI proxy that shrinks command output before Claude reads it; works through a hook | <https://github.com/rtk-ai/rtk> |
 | Caveman plugin (optional) | Terse reply style to save output tokens | <https://github.com/JuliusBrussee/caveman> |
+| `markdownlint-cli2` and `mmdc` | Lint and diagram checks in `check_docs.py` | <https://github.com/DavidAnson/markdownlint-cli2> and <https://github.com/mermaid-js/mermaid-cli> |
 | Rules bundle | `.claude/rules`, agents, lint hook, `settings.json` | This repository (see [Coding rules bundle](#coding-rules-bundle)) |
 
 > [!TIP]
@@ -91,6 +93,7 @@ In practice:
 
 - You work in a git repository on GitHub, and the GitHub CLI (`gh`) is signed in.
 - The lint hook has `bash` and either `jq` or `python3`.
+- `check_docs.py` needs `python3`.
 
 ### Tool roles
 
@@ -165,7 +168,7 @@ flowchart TB
   RV2 -- all tasks done --> HU
   HU -- changes --> RW[Claude: fix, test and review again]
   RW --> HU
-  HU -- push --> RR{Verification and rules-reviewer pass?}
+  HU -- push --> RR{Verification, rules-reviewer and document review pass?}
   RR -- no --> RW
   RR -- yes --> PR[Claude: push and open PR]
   PR --> CR[PR review: /code-review once]
@@ -278,14 +281,14 @@ sequenceDiagram
   loop until the human approves and the gates pass
     A-->>H: diff, receipt, review results
     H->>A: changes, or approval to push
-    A->>A: fix and review, then verification and rules-reviewer
+    A->>A: fix and review, then verification, rules-reviewer, document review
   end
   A->>CI: push and open the pull request
   Note over H,CI: Gate 5 - Machine plus Human
 
   Note over H,CI: Phase 6 Testing - AI primary
   A->>A: write integration tests from acceptance checks, commit
-  A->>A: task review, verification, rules-reviewer
+  A->>A: task review, verification, rules-reviewer, document review
   H->>A: push
   A->>CI: push, CI runs the full suite
   loop until CI is green and no defects remain
@@ -298,7 +301,7 @@ sequenceDiagram
       H->>A: findings to fix, if any
     end
     opt something was fixed
-      A->>A: task review, verification, rules-reviewer
+      A->>A: task review, verification, rules-reviewer, document review
       H->>A: push
       A->>CI: push the fixes
     end
@@ -311,7 +314,7 @@ sequenceDiagram
   H->>H: review intent and architecture fit
   loop until no open findings
     H->>A: fix, decline with a reason, or file an issue
-    A->>A: verify, fix, test, task review, verification, rules-reviewer
+    A->>A: verify, fix, test, task review, verification, rules-reviewer, document review
     A-->>H: result
     H->>A: push
     A->>CI: push the fixes
@@ -602,7 +605,7 @@ flowchart TB
   N -- yes --> B
   N -- no --> H{Human reads diff and approves push?}
   H -- changes --> D
-  H -- yes --> RR{Verification and rules-reviewer pass?}
+  H -- yes --> RR{Verification, rules-reviewer and document review pass?}
   RR -- no --> D
   RR -- yes --> P[Claude: push and open PR]
 ```
@@ -626,7 +629,8 @@ For large plans, use `superpowers:subagent-driven-development`: a builder subage
 >
 > - hook clean;
 > - tests pass;
-> - no blocking review findings, human read the diff.
+> - no blocking review findings, human read the diff;
+> - before the push, every gate in `.claude/rules/git.md` passes.
 
 **Example prompts**
 
@@ -1119,6 +1123,7 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 | `hooks/lint-changed.sh` | After every file edit | Runs the linter for the file type |
 | `settings.json` | Always | Registers the hook, turns off Claude attribution in commits and pull requests, and enables the Superpowers, code review and Ponytail plugins |
 | `.markdownlint.json` (repository root) | Markdown lint | Turns off the line-length and inline-HTML checks |
+| `scripts/check_docs.py` | Before a push that changes Markdown | Checks relative links, anchors, Mermaid diagrams and lint |
 | `agents/rules-reviewer.md` | Before each push | Checks the diff against the rules and returns PASS or FAIL |
 | `rules/architecture.md`, `testing.md`, `licenses.md`, `backlog.md` | Every session | Layering and untrusted data; tests and traceability; sources and licenses; GitHub Issues as the backlog |
 
@@ -1126,6 +1131,7 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 
 - `code-docs.md` asks for file headers, item documentation, comments that explain why, and named constants.
 - `git.md` asks for one branch per change and gates before a push.
+- A change to Markdown files also passes the document review in `docs.md`, including `check_docs.py`.
 - Claude commits complete work at the end of each turn without being asked.
 - Claude pushes only when asked, and never uses `--no-verify`.
 - The hook sends findings back to Claude. It skips linters that are not installed.
@@ -1154,7 +1160,9 @@ flowchart TB
   V -- fail --> E
   V -- pass --> R[rules-reviewer]
   R -- FAIL --> E
-  R -- PASS --> P[Push when the human asks]
+  R -- PASS --> DR[Document review, if Markdown changed]
+  DR -- findings --> E
+  DR -- clean --> P[Push when the human asks]
 ```
 
 ### What to adjust per project
@@ -1165,9 +1173,11 @@ flowchart TB
 | Thresholds in `design.md` | Raise or lower the 40-line, 3-nesting, 4-parameter, complexity-10 defaults to your lint config |
 | Commit format in `git.md` | Replace Conventional Commits with your Jira key format or commit skill; the bundle allows this |
 | Strictness in language files | Align with your CI, and propose changes instead of loosening settings |
-| `docs.md` | Keep for customer-facing docs; plans, ADRs and the vision document are already exempt |
+| `docs.md` | Keep it for customer-facing docs |
 | Hook | Add linters for your stack; set `CLAUDE_LINT_CPP_BUILD_DIR` if your build directory is not `build` |
 | `settings.json` | Add a default `model` that matches your plan |
+
+Plans, ADRs and the vision document are exempt from the writing rules in `docs.md`, not from its checks. If you remove `docs.md`, remove gate 5 in `git.md` too.
 
 Record every deviation in the `## Deviations from the rules` section of `AGENTS.md`.
 
@@ -1247,6 +1257,7 @@ To save tokens, set the main session to Sonnet in `settings.json`, the Standard 
 | `Plan` | Candidate architectures | High | Under 400 words each |
 | Builder (`general-purpose` with a task brief) | Implement one plan task | Standard | Receipt: files, tests, notes |
 | Task reviewer (Superpowers, via `requesting-code-review`) | Check a task against the spec and `.claude/rules` | Standard | Short list of findings |
+| Document reviewers (accuracy, new-reader walkthrough) | Check a changed guide before a push | Standard | Findings, blocking ones marked |
 | Requirements challenger | Find gaps in requirements | High | At most 10 findings |
 | `rules-reviewer` (`.claude/agents/`) | Check the diff against the rules before a push | Session model | PASS or FAIL with violations |
 
