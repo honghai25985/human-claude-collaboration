@@ -1136,6 +1136,8 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 | `rules/cpp.md` | Only for C and C++ files | Doxygen; `-Wall -Wextra -Wpedantic -Wconversion -Wshadow`, `-Werror` in CI only; `clang-tidy`; no C-style casts |
 | `rules/rust.md` | Only for `.rs` | Rustdoc on every item; `clippy -D warnings`; workspace lints; lean lints and unused-dependency check |
 | `rules/js-ts.md` | Only for JS and TS files | JSDoc or TSDoc; TS `strict`, no `any`, no `!`; ESLint complexity rules |
+| `rules/php.md` | Only for `.php` | PHPDoc; `strict_types`; PHPStan `level: max`; prepared statements and escaped output |
+| `rules/ruby.md` | Only for `.rb, .rake, .gemspec` | YARD; `frozen_string_literal`; RuboCop with `Metrics` cops; no `rescue Exception` |
 | `rules/shell.md` | Only for shell files | Google Shell Style; `set -euo pipefail`; `shellcheck` clean |
 | `hooks/lint-changed.sh` | After every file edit | Runs the linter for the file type |
 | `settings.json` | Always | Registers the hook, turns off Claude attribution in commits and pull requests, and enables the Superpowers, code review and Ponytail plugins |
@@ -1152,8 +1154,10 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 - Claude commits complete work at the end of each turn without being asked.
 - Claude pushes only when asked, and never uses `--no-verify`.
 - The hook sends findings back to Claude. It skips linters that are not installed.
-- The hook runs `ruff`, `mypy --strict`, `clang-tidy` or `cargo clippy` for code.
-- It runs project `eslint`, `shellcheck`, `yamllint --strict` or `markdownlint-cli2` for other files.
+- The hook runs `ruff`, `mypy --strict`, `clang-tidy`, `cargo clippy`, `php -l`, project `phpstan`, `ruby -c`, `rubocop` or project `eslint` for code.
+- It runs `shellcheck`, `yamllint --strict` or `markdownlint-cli2` for other files.
+- `rubocop` is the project's own (`bin/rubocop` or Bundler), or a global one when the project has a `.rubocop.yml`.
+- `phpstan` takes its level from the project, so set `level: max` in `phpstan.neon`.
 
 > [!NOTE]
 > Why this matters for cost: every session pays for the always-loaded rules.
