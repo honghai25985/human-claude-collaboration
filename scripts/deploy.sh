@@ -11,6 +11,8 @@
 # repository are copied, so local settings stay behind.
 
 set -euo pipefail
+# A user's CDPATH would send a relative `cd` to another folder.
+unset CDPATH
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly SOURCE_DIR
@@ -30,6 +32,27 @@ die() {
 }
 
 #######################################
+# Stop if a folder the bundle writes into is a symbolic link, which would put
+# files outside the project.
+# Arguments:
+#   Target directory.
+#   Bundle file paths, one per line.
+# Returns:
+#   Exits with status 1 on a linked folder.
+#######################################
+refuse_linked_folders() {
+  local target="$1" file folder
+  while IFS= read -r file; do
+    folder="${file}"
+    while [[ "${folder}" == */* ]]; do
+      folder="${folder%/*}"
+      [[ ! -L "${target}/${folder}" ]] ||
+        die "${target}/${folder} is a symbolic link; nothing was copied"
+    done
+  done <<<"$2"
+}
+
+#######################################
 # Copy the bundle files that the target does not have yet.
 # Globals:
 #   SOURCE_DIR
@@ -43,19 +66,26 @@ die() {
 copy_bundle() {
   local target="$1" files file
   files="$(git -C "${SOURCE_DIR}" ls-files .claude CLAUDE.md AGENTS.md .markdownlint.json)"
+  [[ -n "${files}" ]] || die "git tracks no bundle files in ${SOURCE_DIR}"
+  refuse_linked_folders "${target}" "${files}"
   while IFS= read -r file; do
     if [[ -e "${target}/${file}" || -L "${target}/${file}" ]]; then
       echo "kept existing ${file}"
       continue
     fi
     mkdir -p "$(dirname "${target}/${file}")"
-    cp -p "${SOURCE_DIR}/${file}" "${target}/${file}"
+    # Rename after copying, so an interrupted run leaves no partial file to keep.
+    cp -p "${SOURCE_DIR}/${file}" "${target}/${file}.deploy-tmp"
+    mv "${target}/${file}.deploy-tmp" "${target}/${file}"
   done <<<"${files}"
 }
 
 #######################################
 # Replace the AGENTS.md template with a draft written by claude. Claude gets
-# read-only tools and no project customizations; this script writes the file.
+# read-only tools and this script writes the file. --restricted ignores the
+# project's and the user's settings files, so their `env` and `apiKeyHelper`
+# do not run; it needs Claude Code 2.1.248 or later. --safe-mode turns off
+# CLAUDE.md, hooks and plugins.
 # Arguments:
 #   Target directory.
 # Outputs:
@@ -73,8 +103,8 @@ Describe the project, not the current state of this checkout. \
 Reply with the file content only, starting with its '# ' heading.
 
 $(<"${SOURCE_DIR}/AGENTS.md")"
-  draft="$(cd "${target}" && claude --print --safe-mode --tools "Read,Glob,Grep" \
-    --no-session-persistence <<<"${prompt}")" ||
+  draft="$(cd "${target}" && claude --print --restricted --strict-mcp-config --safe-mode \
+    --tools "Read,Glob,Grep" --no-session-persistence <<<"${prompt}")" ||
     die "claude failed; AGENTS.md is the template: ${draft}"
   [[ "${draft}" == "# "* ]] ||
     die "claude returned no draft; AGENTS.md is the template: ${draft}"
@@ -94,20 +124,25 @@ $(<"${SOURCE_DIR}/AGENTS.md")"
 #   Non-zero on bad arguments or a failed step.
 #######################################
 main() {
-  local draft=0 target had_agents=0
+  local draft=0 target
   if [[ "${1:-}" == "--draft" ]]; then
     draft=1
     shift
   fi
   [[ $# -eq 1 ]] || die "usage: deploy.sh [--draft] PROJECT_DIR"
   [[ -d "$1" ]] || die "not a directory: $1"
-  target="$(cd "$1" && pwd -P)"
+  target="$(cd -- "$1" && pwd -P)"
   [[ "${target}" != "${SOURCE_DIR}" ]] || die "the target is this repository"
 
-  [[ -e "${target}/AGENTS.md" || -L "${target}/AGENTS.md" ]] && had_agents=1
   copy_bundle "${target}"
-  if ((draft && !had_agents)); then
-    draft_agents "${target}"
+  if ((draft)); then
+    # Only an untouched template is replaced, so a failed draft can be retried.
+    if [[ ! -L "${target}/AGENTS.md" ]] &&
+      cmp -s "${SOURCE_DIR}/AGENTS.md" "${target}/AGENTS.md"; then
+      draft_agents "${target}"
+    else
+      echo "no draft: AGENTS.md already has its own content"
+    fi
   fi
 
   echo "Next: merge any kept file by hand, add CLAUDE.local.md to .gitignore,"

@@ -389,7 +389,10 @@ scripts/deploy.sh --draft <repo>  # also draft AGENTS.md with claude
 ```
 
 - The script copies `.claude/`, `CLAUDE.md`, `AGENTS.md` and `.markdownlint.json`. It never overwrites an existing file.
-- `--draft` needs a signed-in `claude`. It applies only when the project has no `AGENTS.md` yet.
+- The script stops if a folder it writes into is a symbolic link.
+- `--draft` needs a signed-in `claude`, version 2.1.248 or later.
+- It ignores your settings files, so sign-in configured only there does not apply.
+- `--draft` applies only when `AGENTS.md` is missing or still the template.
 - The draft sends the files that `claude` reads to the model and costs tokens. Check every line before you commit it.
 - If the draft fails, the template stays in place.
 

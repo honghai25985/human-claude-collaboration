@@ -36,11 +36,15 @@ class DeployTest(unittest.TestCase):
         tool.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         tool.chmod(0o755)
 
-    def deploy(self, *args: str) -> subprocess.CompletedProcess[str]:
+    def deploy(
+        self, *args: str, cwd: Path | None = None, **extra: str
+    ) -> subprocess.CompletedProcess[str]:
         """Run the script.
 
         Args:
             *args: Command line arguments.
+            cwd: Folder to run in.
+            **extra: Additional environment variables.
 
         Returns:
             The finished process.
@@ -51,7 +55,8 @@ class DeployTest(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
-            env={**os.environ, "PATH": path},
+            cwd=cwd,
+            env={**os.environ, "PATH": path, **extra},
         )
 
     def test_copies_the_bundle(self) -> None:
@@ -101,6 +106,41 @@ class DeployTest(unittest.TestCase):
         self.fake_claude("echo '# Project: demo'")
         self.assertEqual(self.deploy("--draft", str(self.target)).returncode, 0)
         self.assertEqual((self.target / "AGENTS.md").read_text("utf-8"), "mine\n")
+
+    def test_draft_ignores_the_project_settings(self) -> None:
+        """Test case: TC-107. Verifies: README "Phase 0"."""
+        self.fake_claude('echo "$@" >args.txt; echo "# Project: demo"')
+        self.assertEqual(self.deploy("--draft", str(self.target)).returncode, 0)
+        flags = (self.target / "args.txt").read_text("utf-8")
+        for flag in ("--restricted", "--strict-mcp-config", "--safe-mode"):
+            self.assertIn(flag, flags)
+
+    def test_relative_target_ignores_cdpath(self) -> None:
+        """Test case: TC-108. Verifies: README "Phase 0"."""
+        parent = self.target.parent
+        Path(parent, "other", "project").mkdir(parents=True)
+        done = self.deploy("project", cwd=parent, CDPATH=str(parent / "other"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue((self.target / "CLAUDE.md").is_file())
+
+    def test_linked_folder_is_not_written_through(self) -> None:
+        """Test case: TC-109. Verifies: README "Phase 0"."""
+        outside = self.target.parent / "outside"
+        outside.mkdir()
+        (self.target / ".claude").symlink_to(outside)
+        done = self.deploy(str(self.target))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertFalse((self.target / "CLAUDE.md").exists())
+
+    def test_draft_can_be_retried(self) -> None:
+        """Test case: TC-110. Verifies: README "Phase 0"."""
+        self.fake_claude("exit 1")
+        self.assertNotEqual(self.deploy("--draft", str(self.target)).returncode, 0)
+        self.fake_claude("echo '# Project: demo'")
+        self.assertEqual(self.deploy("--draft", str(self.target)).returncode, 0)
+        text = (self.target / "AGENTS.md").read_text("utf-8")
+        self.assertEqual(text, "# Project: demo\n")
 
 
 if __name__ == "__main__":
