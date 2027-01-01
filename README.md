@@ -103,7 +103,7 @@ What the cost buys, and what to watch:
 - **Ponytail** makes smaller changes. Run `ponytail-audit` and `ponytail-debt` per milestone only, because they read the whole repository.
 - **Code review** runs several reviewer passes. Use the lowest level that fits the risk.
 - **CodeGraph** replaces many search and read calls. The saving is largest on big repositories.
-- **RTK** states a 60 to 90% saving and Caveman about 75%. These figures are not measured here. Check RTK with `rtk gain`.
+- **RTK** states a 60 to 90% saving and Caveman about 75%. These figures are not measured here, so check RTK with `rtk gain`.
 - **Rules without `paths:` front matter** cost tokens every turn. Adapt them first.
 - **The hook** runs outside the model, and skips linters that are not installed.
 
@@ -131,6 +131,8 @@ Its one idea is **one owner per job**. It states only order, cadence and stop ru
 | `/code-review` | How to review a PR | Once per PR, never per task, level `medium` or `high` |
 | Subagent model policy | | Which model for which job |
 | Stop-and-ask | | Triggers that need a human decision |
+
+The diagram shows how the skills hand over work for each task type.
 
 ```mermaid
 flowchart TB
@@ -166,6 +168,8 @@ Code review has two owners: Superpowers `requesting-code-review` per task and `/
 
 ### Lifecycle overview
 
+The diagram shows the order of the nine phases.
+
 ```mermaid
 flowchart TB
   P0["0 Setup"] --> P1["1 Ideation"] --> P2["2 Requirements"]
@@ -177,6 +181,8 @@ flowchart TB
 > Between phases run `/clear` (or start a new session) and begin the next phase by pointing Claude at the previous phase's file.
 
 #### Phases 0 to 4: set direction
+
+This sequence shows who does what while the direction is set.
 
 ```mermaid
 sequenceDiagram
@@ -226,6 +232,8 @@ sequenceDiagram
 ```
 
 #### Phases 5 to 8: build and ship
+
+This sequence shows who does what from code to release.
 
 ```mermaid
 sequenceDiagram
@@ -581,7 +589,7 @@ Impact is larger than the plan. Stop and tell me before editing. Do not widen sc
 Use when: The context is nearly full but the goal is unchanged. At a task boundary use `/clear` instead.
 
 ```text
-`/compact keep: goal of T3, failing test names, files changed, decisions and why, next step. Drop: dead ends.`
+/compact keep: goal of T3, failing test names, files changed, decisions and why, next step. Drop: dead ends.
 ```
 
 *Final*
@@ -801,6 +809,8 @@ flowchart TB
 > [!NOTE]
 > The traceability check below is a pattern, not a finished script. See [the open issue](https://github.com/honghai25985/human-claude-collaboration/issues/2).
 
+This sequence shows who maintains and checks each link.
+
 ```mermaid
 sequenceDiagram
   actor H as Human
@@ -912,7 +922,7 @@ flowchart TB
 
 How skills and agents get triggered:
 - **Explicit:** name the skill in the prompt (`Use superpowers:brainstorming`) or type its slash command (`/code-review medium`). This is the most reliable way.
-- **Implicit:** Claude matches your request to a skill description. It works but can miss. The example prompts in each phase name the skills for this reason.
+- **Implicit:** Claude matches your request to a skill description. It works but can miss, so the example prompts in each phase name the skills.
 - **Agents:** Claude spawns them when the description matches, or when you ask.
 
 ### AGENTS.md skeleton
@@ -1094,9 +1104,13 @@ The table uses Fable 5.2 (`claude-fable-5-2`), Opus 5.6 (`claude-opus-5-6`), Son
 5. **Risk raises the floor.** Security, money, data loss, concurrency, and safety-relevant code get High for design and review, regardless of size.
 6. **Size raises the floor for reasoning, not for typing.** A large but repetitive change (rename across 50 files) is Light or Standard. A 10-line change in a concurrency core is High.
 7. **Do not switch models mid-session without reason.** A switch discards the prompt cache and you pay to reload the context. Switch at phase boundaries, when you clear context anyway.
-8. **Tune effort before tier.** Raise reasoning effort on the same model first for a hard task; it is often cheaper than moving up a tier. Use low effort for lookups. The `Agent` tool accepts an effort setting; set it only when you intend to.
+8. **Tune effort before tier.** Raise reasoning effort on the same model first for a hard task, which is often cheaper.
+   - Use low effort for lookups.
+   - Set the effort of the `Agent` tool only when you intend to.
 9. **Set models in files, not by memory.** Set the project default in `.claude/settings.json` and agent models in agent front matter. Keep the subagent policy in `.claude/rules/workflow.md`.
-10. **Measure.** Track tokens and rework per feature. If Standard fails more than a few times per feature on a task class, move that class up one tier. If High never finds anything Standard missed, move it down.
+10. **Measure.** Track tokens and rework per feature.
+   - If Standard often fails on a task class, move that class up one tier.
+   - If High never finds anything Standard missed, move it down.
 
 ### How to specify a model
 
@@ -1174,6 +1188,8 @@ Write a handoff in `docs/plans/[feature].md` under "Status": goal, done, next st
 New session: Read `docs/plans/[feature].md` "Status" and continue with the next step.
 ```
 
+The decision tree helps you choose between clearing and compacting.
+
 ```mermaid
 flowchart TB
   S[Context is getting heavy] --> Q1{Phase or task finished, or approach failed?}
@@ -1187,7 +1203,7 @@ flowchart TB
 ### Other specific rules
 
 1. **Plugins you do not use still cost tokens.**<br/>Disable plugins, skills, and MCP servers a project does not need.
-2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. An `@file` import loads every session. Delete unused rules.
+2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. Delete unused rules, because every import loads each session.
 3. **Reference files; do not paste them.**<br/>Say "read `docs/x.md`", not the content. Point at a log path instead of pasting the log.
 4. **Limit answer sizes in the prompt.**<br/>"Under 300 words", "findings only", "diff only, no explanation".
 5. **Look up code with `codegraph_explore` first.**<br/>If you must read a file, read the line range.
