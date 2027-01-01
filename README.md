@@ -59,6 +59,7 @@ In practice:
 > [!NOTE]
 > In sequence diagrams, columns are actors and arrows are pieces of work.
 > An arrow from Human to Human is work only a person can do. `Gate N` marks the approval that closes a phase.
+> The document review in the diagrams applies only when Markdown files changed.
 
 ## Skills and workflow
 
@@ -165,7 +166,7 @@ flowchart TB
   RV2 -- all tasks done --> HU
   HU -- changes --> RW[Claude: fix, test and review again]
   RW --> HU
-  HU -- push --> RR{Verification and rules-reviewer pass?}
+  HU -- push --> RR{Verification, rules-reviewer and document review pass?}
   RR -- no --> RW
   RR -- yes --> PR[Claude: push and open PR]
   PR --> CR[PR review: /code-review once]
@@ -278,14 +279,14 @@ sequenceDiagram
   loop until the human approves and the gates pass
     A-->>H: diff, receipt, review results
     H->>A: changes, or approval to push
-    A->>A: fix and review, then verification and rules-reviewer
+    A->>A: fix and review, then verification, rules-reviewer, document review
   end
   A->>CI: push and open the pull request
   Note over H,CI: Gate 5 - Machine plus Human
 
   Note over H,CI: Phase 6 Testing - AI primary
   A->>A: write integration tests from acceptance checks, commit
-  A->>A: task review, verification, rules-reviewer
+  A->>A: task review, verification, rules-reviewer, document review
   H->>A: push
   A->>CI: push, CI runs the full suite
   loop until CI is green and no defects remain
@@ -298,7 +299,7 @@ sequenceDiagram
       H->>A: findings to fix, if any
     end
     opt something was fixed
-      A->>A: task review, verification, rules-reviewer
+      A->>A: task review, verification, rules-reviewer, document review
       H->>A: push
       A->>CI: push the fixes
     end
@@ -311,7 +312,7 @@ sequenceDiagram
   H->>H: review intent and architecture fit
   loop until no open findings
     H->>A: fix, decline with a reason, or file an issue
-    A->>A: verify, fix, test, task review, verification, rules-reviewer
+    A->>A: verify, fix, test, task review, verification, rules-reviewer, document review
     A-->>H: result
     H->>A: push
     A->>CI: push the fixes
@@ -602,7 +603,7 @@ flowchart TB
   N -- yes --> B
   N -- no --> H{Human reads diff and approves push?}
   H -- changes --> D
-  H -- yes --> RR{Verification and rules-reviewer pass?}
+  H -- yes --> RR{Verification, rules-reviewer and document review pass?}
   RR -- no --> D
   RR -- yes --> P[Claude: push and open PR]
 ```
@@ -1156,7 +1157,9 @@ flowchart TB
   V -- fail --> E
   V -- pass --> R[rules-reviewer]
   R -- FAIL --> E
-  R -- PASS --> P[Push when the human asks]
+  R -- PASS --> DR[Document review, if Markdown changed]
+  DR -- findings --> E
+  DR -- clean --> P[Push when the human asks]
 ```
 
 ### What to adjust per project

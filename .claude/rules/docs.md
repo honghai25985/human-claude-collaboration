@@ -62,7 +62,7 @@ GitHub-supported Mermaid, no styling or HTML labels: `flowchart` for components 
 
 ## Document review
 
-Every change to a Markdown file passes step 1 before a push. A change to a process guide or to setup instructions also passes steps 2 and 3. A typo fix does not need them.
+Every change to any Markdown file passes step 1 before a push, including the files the scope line above excludes. A change to a process guide or to setup instructions also passes steps 2 and 3. A typo fix needs only step 1.
 
 1. Checks: run `python3 .claude/scripts/check_docs.py`. No link or diagram problem and no lint finding that the change adds may remain. A check reported as SKIPPED did not run, so say so.
 2. Accuracy: a subagent checks each claim, command and diagram against the repository and the rules.

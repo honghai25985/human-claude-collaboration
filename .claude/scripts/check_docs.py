@@ -9,6 +9,7 @@ Uses `mmdc` and `markdownlint-cli2` when installed and reports SKIPPED otherwise
 Exit status: 0 no problem found, 1 problems found.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -17,8 +18,12 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
+from urllib.parse import unquote
 
-FENCE: Final = re.compile(r"^\s*(`{3,}|~{3,})\s*([\w-]*)")
+# A fence may open on a list marker line; backticks later on the line make it inline.
+FENCE: Final = re.compile(
+    r"^\s*(?:(?:[-*+]|\d+\.)\s+)?(`{3,}(?=[^`]*$)|~{3,})\s*([\w-]*)"
+)
 # shortcut: inline links only, add reference-style links when a document uses them
 LINK: Final = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 CODE_SPAN: Final = re.compile(r"`[^`]*`")
@@ -90,7 +95,10 @@ def link_problems(path: Path) -> Iterator[str]:
             if re.match(r"[a-z][a-z0-9+.-]*:", target, re.IGNORECASE):
                 continue  # external link: not checked
             name, _, anchor = target.partition("#")
-            other = path.parent / name if name else path
+            file = unquote(name.partition("?")[0])
+            # A leading slash means the repository root, which is the current folder.
+            base = Path() if file.startswith("/") else path.parent
+            other = base / file.lstrip("/") if file else path
             if not other.exists():
                 yield f"{path}:{number}: missing file: {name}"
             elif anchor and other.suffix == ".md" and anchor not in anchors(other):
@@ -141,9 +149,20 @@ def markdown_files() -> list[Path]:
     Raises:
         subprocess.CalledProcessError: The folder is not a git repository.
     """
-    command = ["git", "ls-files", "-co", "--exclude-standard", "*.md"]
+    command = ["git", "ls-files", "-zco", "--exclude-standard", "*.md"]
     done = subprocess.run(command, capture_output=True, text=True, check=True)
-    return [Path(name) for name in done.stdout.splitlines() if Path(name).is_file()]
+    return [Path(name) for name in done.stdout.split("\0") if Path(name).is_file()]
+
+
+def enter_repository_root() -> None:
+    """Change to the top folder of the git repository.
+
+    Raises:
+        subprocess.CalledProcessError: The folder is not a git repository.
+    """
+    command = ["git", "rev-parse", "--show-toplevel"]
+    done = subprocess.run(command, capture_output=True, text=True, check=True)
+    os.chdir(done.stdout.rstrip("\n"))
 
 
 def main(names: list[str]) -> int:
@@ -155,8 +174,12 @@ def main(names: list[str]) -> int:
     Returns:
         Process exit status.
     """
-    files = [Path(name) for name in names] or markdown_files()
-    problems = [problem for path in files for problem in link_problems(path)]
+    if not names:
+        enter_repository_root()
+    wanted = [Path(name) for name in names] or markdown_files()
+    files = [path for path in wanted if path.is_file()]
+    problems = [f"{path}: no such file" for path in wanted if path not in files]
+    problems += [problem for path in files for problem in link_problems(path)]
     renderer = shutil.which("mmdc")
     if renderer:
         for path in files:

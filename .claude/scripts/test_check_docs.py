@@ -15,17 +15,34 @@ from typing import Final
 SCRIPT: Final = Path(__file__).with_name("check_docs.py")
 
 
-def run(files: dict[str, str], path: str = "") -> subprocess.CompletedProcess[str]:
+def stub(folder: str, name: str, body: str = "exit 0") -> None:
+    """Put a fake tool in a folder, so results do not depend on what is installed.
+
+    Args:
+        folder: Existing folder for the tool.
+        name: Program name.
+        body: Shell commands the tool runs.
+    """
+    tool = Path(folder, name)
+    tool.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    tool.chmod(0o755)
+
+
+def run(
+    files: dict[str, str], mmdc: str = "exit 0"
+) -> subprocess.CompletedProcess[str]:
     """Write the files to a temporary folder and check all of them.
 
     Args:
         files: File name to Markdown content.
-        path: Folder searched for tools before the normal `PATH`.
+        mmdc: Shell commands of the fake diagram renderer.
 
     Returns:
         The finished checker process.
     """
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as bin_:
+        stub(bin_, "mmdc", mmdc)
+        stub(bin_, "markdownlint-cli2")
         for name, text in files.items():
             Path(folder, name).write_text(text, encoding="utf-8")
         return subprocess.run(
@@ -34,7 +51,7 @@ def run(files: dict[str, str], path: str = "") -> subprocess.CompletedProcess[st
             capture_output=True,
             text=True,
             check=False,
-            env={**os.environ, "PATH": f"{path}{os.pathsep}{os.environ['PATH']}"},
+            env={**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}"},
         )
 
 
@@ -72,15 +89,50 @@ class CheckDocsTest(unittest.TestCase):
 
     def test_broken_diagram_fails(self) -> None:
         """Test case: TC-005. Verifies: docs.md "Document review"."""
-        with tempfile.TemporaryDirectory() as tools:
-            stub = Path(tools, "mmdc")
-            stub.write_text(
-                "#!/bin/sh\necho bad syntax >&2\nexit 1\n", encoding="utf-8"
-            )
-            stub.chmod(0o755)
-            done = run({"a.md": "# A\n\n```mermaid\nnope\n```\n"}, tools)
+        renderer = "echo bad syntax >&2; exit 1"
+        done = run({"a.md": "# A\n\n```mermaid\nnope\n```\n"}, renderer)
         self.assertEqual(done.returncode, 1)
         self.assertIn("a.md:3: diagram does not render: bad syntax", done.stdout)
+
+    def test_list_fence_and_inline_backticks_hide_nothing(self) -> None:
+        """Test case: TC-006. Verifies: docs.md "Document review"."""
+        a = "# A\n\n- ```text\n  x\n  ```\n\n```a ` inline```\n\n[x](gone.md)\n"
+        done = run({"a.md": a})
+        self.assertIn("missing file: gone.md", done.stdout)
+
+    def test_encoded_query_and_root_links_pass(self) -> None:
+        """Test case: TC-007. Verifies: docs.md "Document review"."""
+        a = "[x](b%20c.md) [y](/b%20c.md) [z](b%20c.md?plain=1)\n"
+        done = run({"a.md": a, "b c.md": "# B\n"})
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_unreadable_argument_is_reported(self) -> None:
+        """Test case: TC-008. Verifies: docs.md "Document review"."""
+        with tempfile.TemporaryDirectory() as folder:
+            done = subprocess.run(
+                [sys.executable, str(SCRIPT), "gone.md"],
+                cwd=folder,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertIn("gone.md: no such file", done.stdout)
+        self.assertEqual(done.stderr, "")
+
+    def test_repository_run_covers_all_files(self) -> None:
+        """Test case: TC-009. Verifies: docs.md "Document review"."""
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            Path(folder, "é.md").write_text("[x](gone.md)\n", encoding="utf-8")
+            Path(folder, "sub").mkdir()
+            done = subprocess.run(
+                [sys.executable, str(SCRIPT)],
+                cwd=Path(folder, "sub"),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertIn("é.md:1: missing file: gone.md", done.stdout)
 
 
 if __name__ == "__main__":
