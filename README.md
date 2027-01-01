@@ -1173,9 +1173,11 @@ flowchart TB
 | Thresholds in `design.md` | Raise or lower the 40-line, 3-nesting, 4-parameter, complexity-10 defaults to your lint config |
 | Commit format in `git.md` | Replace Conventional Commits with your Jira key format or commit skill; the bundle allows this |
 | Strictness in language files | Align with your CI, and propose changes instead of loosening settings |
-| `docs.md` | Keep for customer-facing docs; plans, ADRs and the vision document are exempt from the writing rules, not from the checks. If you remove it, remove gate 5 in `git.md` too |
+| `docs.md` | Keep it for customer-facing docs |
 | Hook | Add linters for your stack; set `CLAUDE_LINT_CPP_BUILD_DIR` if your build directory is not `build` |
 | `settings.json` | Add a default `model` that matches your plan |
+
+Plans, ADRs and the vision document are exempt from the writing rules in `docs.md`, not from its checks. If you remove `docs.md`, remove gate 5 in `git.md` too.
 
 Record every deviation in the `## Deviations from the rules` section of `AGENTS.md`.
 
