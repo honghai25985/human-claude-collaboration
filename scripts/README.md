@@ -15,12 +15,14 @@
 
 - A git clone of this repository. The script copies only the files that git tracks.
 - `bash` and `git`.
-- For `--draft` only: a signed-in `claude`, version 2.1.248 or later ([CLI reference](https://code.claude.com/docs/en/cli-reference)).
+- For `--draft` only: the Claude Code command-line tool (`claude`), signed in, version 2.1.248 or later ([CLI reference](https://code.claude.com/docs/en/cli-reference)).
+  - The draft run ignores your settings files, so sign-in configured only there does not apply.
 
 ## Assumptions
 
 - The project directory already exists.
-- You run the commands on Linux. Other systems are not tested.
+- You run the commands on Linux. Other systems are not tested; see [issue #1](https://github.com/honghai25985/human-claude-collaboration/issues/1).
+- The rules in the bundle expect a git repository on GitHub and a signed-in `gh`. See the [guide's assumptions](../README.md#assumptions).
 
 ## What deploy.sh does
 
@@ -32,10 +34,16 @@ The script copies these items into your project:
 
 Files with your content are never overwritten. The script lists each file it keeps, so you can merge it by hand. It stops without copying if a folder it writes into is a symbolic link.
 
+Merge the kept files, or the bundle stays incomplete:
+
+- In a kept `CLAUDE.md`, add the line `@AGENTS.md`.
+- In a kept `.claude/settings.json`, add the `hooks`, `attribution`, `extraKnownMarketplaces` and `enabledPlugins` entries from [this repository's settings](../.claude/settings.json).
+- Compare any other kept file with the copy in this repository.
+
 With `--draft`, `claude` also fills in `AGENTS.md` from your project's files. This happens only when `AGENTS.md` is missing or still the template.
 
 > [!WARNING]
-> `claude` may read any file in your project, including files that hold secrets such as `.env`. What it reads goes to the model, and the run costs tokens.
+> `claude` may read any file in your project, including files that hold secrets such as `.env`. What it reads goes to the model, and the run costs tokens. If it must not read them, run without `--draft`.
 
 ## How to run it
 
@@ -58,4 +66,5 @@ A second run restores bundle files that you deleted. Use `--draft` before you de
 ## Related documents
 
 - [Project setup in the guide](../README.md#phase-0-project-setup-human-primary)
-- Tests for the script: `test_deploy.py`. Run `python3 -m unittest discover scripts`.
+- [Plugin installation](../README.md#prerequisites): install the plugins that the settings enable.
+- Tests for the script: `test_deploy.py`. From the repository root, run `python3 -m unittest discover scripts`.
