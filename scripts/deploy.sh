@@ -4,10 +4,13 @@
 # .markdownlint.json) into a project directory.
 #
 # Usage: deploy.sh [--draft] PROJECT_DIR
+#        deploy.sh -h | --help
 #   --draft  let `claude` fill in AGENTS.md from the project's files. This
 #            sends the files it reads to the model and costs tokens.
 #
-# Existing files are never overwritten. Only files tracked by git in this
+# Satisfies: README "Phase 0".
+# Existing files are never overwritten, except an untouched AGENTS.md template
+# under --draft. A deleted bundle file comes back on the next run. Only files tracked by git in this
 # repository are copied, so local settings stay behind.
 
 set -euo pipefail
@@ -29,6 +32,7 @@ Usage: deploy.sh [--draft] PROJECT_DIR
 
 Copy .claude/, CLAUDE.md, AGENTS.md and .markdownlint.json into PROJECT_DIR.
 Existing files are never overwritten; merge the ones reported as kept by hand.
+Running it again restores bundle files you deleted.
 
 Options:
   --draft     Let claude fill in AGENTS.md when it is missing or still the
@@ -36,7 +40,7 @@ Options:
               go to the model, and the run costs tokens.
   -h, --help  Show this help and exit.
 
-Exit status: 0 on success, 1 on a bad argument or a failed step.
+Exit status: 0 on success, non-zero on a bad argument or a failed step.
 HELP
 }
 
@@ -109,8 +113,11 @@ copy_bundle() {
 # Replace the AGENTS.md template with a draft written by claude. Claude gets
 # read-only tools and this script writes the file. --restricted ignores the
 # project's and the user's settings files, so their `env` and `apiKeyHelper`
-# do not run; it needs Claude Code 2.1.248 or later. --safe-mode turns off
+# do not run. It needs Claude Code 2.1.248 or later, as stated in
+# https://code.claude.com/docs/en/cli-reference. --safe-mode turns off
 # CLAUDE.md, hooks and plugins.
+# Globals:
+#   SOURCE_DIR
 # Arguments:
 #   Target directory.
 # Outputs:

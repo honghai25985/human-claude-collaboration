@@ -389,9 +389,10 @@ scripts/deploy.sh --draft <repo>  # also draft AGENTS.md with claude
 scripts/deploy.sh --help          # show the options
 ```
 
-- The script copies `.claude/`, `CLAUDE.md`, `AGENTS.md` and `.markdownlint.json`. It never overwrites an existing file.
+- The script copies `.claude/`, `CLAUDE.md`, `AGENTS.md` and `.markdownlint.json`. It never overwrites your content.
+- Running it again restores bundle files you deleted. Use `--draft` before you delete unused rules.
 - The script stops if a folder it writes into is a symbolic link.
-- `--draft` needs a signed-in `claude`, version 2.1.248 or later.
+- `--draft` needs a signed-in `claude`, version 2.1.248 or later ([CLI reference](https://code.claude.com/docs/en/cli-reference)).
 - It ignores your settings files, so sign-in configured only there does not apply.
 - `--draft` applies only when `AGENTS.md` is missing or still the template.
 - The draft sends the files that `claude` reads to the model and costs tokens. Check every line before you commit it.
