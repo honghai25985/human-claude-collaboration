@@ -5,6 +5,8 @@ This guide defines how a human lead and Claude Code build a large system from sc
 > [!NOTE]
 > It aims to keep token cost low while keeping a human accountable for every decision that matters.
 
+The guide uses three short forms: continuous integration (CI), pull request (PR) and architecture decision record (ADR).
+
 ## Table of Contents
 
 - [Principles](#principles)
@@ -22,24 +24,32 @@ This guide defines how a human lead and Claude Code build a large system from sc
 
 | Principle | Description |
 |---|---|
-| AI proposes, Human decides | The human approves every artifact that fixes direction: vision, requirements, architecture, plan, merge, release. |
-| Files carry state, not Chat | Each phase ends in a committed file. The next phase starts in a fresh context and reads only that file. |
-| Cheapest sufficient tool first | Turn deterministic tasks to tools. CodeGraph before grep and file reads. Hooks and linters before AI review. AI review before human review. Human attention is spent last, on what machines cannot judge. |
-| Smallest change that fully works | Ponytail governs scope. The rules bundle governs form. |
+| AI proposes, Human decides | The human approves every artifact that fixes direction. |
+| Files carry state, not Chat | Each phase ends in a committed file. |
+| Cheapest sufficient tool first | Let tools do what is predictable. |
+| Smallest change that fully works | Ponytail governs scope, and the rules govern form. |
 | Evidence before claims | Nothing is "done" until a command proves it (`superpowers:verification-before-completion`). |
 | Isolate noise | Searches, log reading, and reviews run in subagents so only a short result returns to the main context. |
 | Right model for the risk | See [AI model selection strategy](#ai-model-selection-strategy). |
+
+In practice:
+
+- The human approves the vision, requirements, architecture, plan, merge and release.
+- The next phase starts in a fresh context and reads only the committed file.
+- Use CodeGraph before file searches, linters before AI review, and AI review before human review.
+- Spend human attention last, on what machines cannot judge.
 
 ### Levels of collaboration
 
 | Level | Meaning |
 |-------|---------|
-| **AI-led** | AI does most of the work. Human spot-checks or approves at the gate |
-| **Shared** | AI drafts or analyzes. Human must read and decide on the content, not only click approve |
-| **Human-required** | Human must do or decide. AI may only prepare input. Never delegate |
+| **AI-led** | AI does most of the work, and the human approves at the gate |
+| **Shared** | AI drafts, and the human reads and decides on the content |
+| **Human-required** | The human does it, and AI only prepares input |
 
 > [!NOTE]
-> Read the diagrams as follows: each box is a phase, each arrow is one piece of work with its detail, and an arrow from Human to Human is work only a person can do. `Gate N` marks the human approval that closes the phase.
+> Read the diagrams as follows. Each box is a phase, and each arrow is one piece of work.
+> An arrow from Human to Human is work only a person can do. `Gate N` marks the approval that closes a phase.
 
 ## Skills and workflow
 
@@ -51,10 +61,10 @@ This guide defines how a human lead and Claude Code build a large system from sc
 | Item | Purpose | Install guide |
 |------|---------|---------------|
 | Claude Code | Host CLI for everything below | <https://docs.claude.com/en/docs/claude-code/setup> |
-| Superpowers plugin | Process skills (brainstorming, plans, TDD, debugging, review) | <https://github.com/obra/superpowers> |
+| Superpowers plugin | Process skills (brainstorming, plans, test-driven development (TDD), debugging, review) | <https://github.com/obra/superpowers> |
 | Ponytail plugin | Smallest-change discipline, `shortcut:` debt markers | <https://github.com/DietrichGebert/ponytail> |
 | Code review plugin | `/code-review` correctness review | <https://github.com/anthropics/claude-plugins-official> (plugin `code-review`) |
-| CodeGraph | Symbol and call-path index; `codegraph_explore` MCP tool | <https://github.com/colbymchenry/codegraph> |
+| CodeGraph | Symbol and call-path index; `codegraph_explore` tool over the Model Context Protocol (MCP) | <https://github.com/colbymchenry/codegraph> |
 | RTK | CLI proxy that shrinks command output before Claude reads it; works through a hook | <https://github.com/rtk-ai/rtk> |
 | Caveman plugin (optional) | Terse reply style to save output tokens | <https://github.com/JuliusBrussee/caveman> |
 | Rules bundle | `.claude/rules`, agents, lint hook, `settings.json` | This repository (see [Coding rules bundle](#coding-rules-bundle)) |
@@ -99,7 +109,16 @@ What the cost buys, and what to watch:
 
 ### Skill collaboration
 
-Several plugins overlap: Superpowers has a design skill, a planning skill, and a review skill; Ponytail also limits scope; `/code-review` also reviews; CodeGraph also finds code. Without a contract Claude may plan twice, review the same code three times, or skip the impact check. The rule `.claude/rules/workflow.md` is that contract. It has one idea: **one owner per job**. It states only order, cadence, and stop rules. The skills already know how to do their own job, so the rule does not repeat it.
+Several plugins overlap:
+
+- Superpowers has design, planning and review skills.
+- Ponytail also limits scope.
+- `/code-review` also reviews.
+- CodeGraph also finds code.
+
+Without a contract, Claude may plan twice, review the same code three times, or skip the impact check. The rule `.claude/rules/workflow.md` is that contract.
+
+Its one idea is **one owner per job**. It states only order, cadence and stop rules, because the skills already know how to do their jobs.
 
 | Skill or tool | It already carries (do not repeat in `workflow.md`) | `workflow.md` adds (Claude cannot know) |
 |---------------|-----------------------------------------------------|----------------------------------------|
@@ -285,8 +304,9 @@ docs/
 | Step | Level | Detail |
 |------|-------|--------|
 | Copy `.claude/`, `AGENTS.md`, `CLAUDE.md` and `.markdownlint.json` into your repo, without overwriting existing files | Human-required | `cp -rn .claude AGENTS.md CLAUDE.md .markdownlint.json <repo>/` |
+| Merge the settings by hand if `.claude/settings.json` or `CLAUDE.md` already exist | Human-required | Run the copy from a clone of this repository; `cp -n` skips existing files |
 | Create the backlog labels | Human-required | `gh label create debt` and `gh label create blocked` |
-| **Adapt the rules to your project** | Human-required | See [Coding rules bundle](#coding-rules-bundle). Delete rule files for languages you do not use |
+| **Adapt the rules to your project** | Human-required | Delete unused language rules, as [Coding rules bundle](#coding-rules-bundle) explains |
 | Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check |
 | Fill in `AGENTS.md` and write `CLAUDE.local.md` | Shared | See [AGENTS.md skeleton](#agentsmd-skeleton) |
 | Run `codegraph init` after the first skeleton commit | Human-required | Re-sync as code grows |
@@ -318,12 +338,33 @@ Goal: turn a vague idea into a one-page vision.
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Use `superpowers:brainstorming` to design [idea]. Strictly no implementation or planning yet. Interview me one question at a time - preferring multiple-choice options where helpful with pros, cons and your recommendation - until you have sufficient context to propose approaches. |
-| Middle 1<br/>*Use when:* Claude's questions wander or repeat, or you suspect it misread you. | Stop. Summarize what you understood in 200 words, list your guesses separately, and ask what is wrong or missing. |
-| Middle 2<br/>*Use when:* The interview covered problem, users and success, but nothing was said about what is out of scope. Before you ask for the vision. | List what we could leave out of the first version, and what would make this a failure even if it technically works. I will decide which become non-goals and anti-goals. |
-| Final | Write `docs/vision.md` from our discussion: problem, users, goals, non-goals, anti-goals, constraints. List open points as GitHub Issues, not in the document. Do prior-art research in a subagent, under 300 words. |
+*Initial*
+
+```text
+Use `superpowers:brainstorming` to design [idea]. Strictly no implementation or planning yet. Interview me one question at a time - preferring multiple-choice options where helpful with pros, cons and your recommendation - until you have sufficient context to propose approaches.
+```
+
+*Middle 1*
+
+Use when: Claude's questions wander or repeat, or you suspect it misread you.
+
+```text
+Stop. Summarize what you understood in 200 words, list your guesses separately, and ask what is wrong or missing.
+```
+
+*Middle 2*
+
+Use when: The interview covered problem, users and success, but nothing was said about what is out of scope. Before you ask for the vision.
+
+```text
+List what we could leave out of the first version, and what would make this a failure even if it technically works. I will decide which become non-goals and anti-goals.
+```
+
+*Final*
+
+```text
+Write `docs/vision.md` from our discussion: problem, users, goals, non-goals, anti-goals, constraints. List open points as GitHub Issues, not in the document. Do prior-art research in a subagent, under 300 words.
+```
 
 ### Phase 2: Requirements (AI primary)
 
@@ -344,12 +385,33 @@ Goal: testable requirements that later phases trace to.
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Read `docs/vision.md`. Draft `docs/requirements.md`: IDs `REQ-001` and up, each with actor, observable behavior, acceptance check, proposed priority. No design. |
-| Middle 1<br/>*Use when:* The requirements are all features, with no performance, security or operability items. | Add non-functional requirements (performance, security, operability), each with a measurable acceptance check. Flag any REQ you cannot test. |
-| Middle 2<br/>*Use when:* One requirement holds two behaviors, or its acceptance check needs the word "and". | Split `REQ-007`: it holds two behaviors. Keep both IDs traceable and re-run the challenger on the result. |
-| Final | Spawn a fresh read-only subagent to challenge `docs/requirements.md` for ambiguity, untestable items, and conflicts. Apply the fixes I approve. Open a GitHub Issue for each unresolved item. |
+*Initial*
+
+```text
+Read `docs/vision.md`. Draft `docs/requirements.md`: IDs `REQ-001` and up, each with actor, observable behavior, acceptance check, proposed priority. No design.
+```
+
+*Middle 1*
+
+Use when: The requirements are all features, with no performance, security or operability items.
+
+```text
+Add non-functional requirements (performance, security, operability), each with a measurable acceptance check. Flag any REQ you cannot test.
+```
+
+*Middle 2*
+
+Use when: One requirement holds two behaviors, or its acceptance check needs the word "and".
+
+```text
+Split `REQ-007`: it holds two behaviors. Keep both IDs traceable and re-run the challenger on the result.
+```
+
+*Final*
+
+```text
+Spawn a fresh read-only subagent to challenge `docs/requirements.md` for ambiguity, untestable items, and conflicts. Apply the fixes I approve. Open a GitHub Issue for each unresolved item.
+```
 
 ### Phase 3: Architecture (Human primary)
 
@@ -375,12 +437,33 @@ Goal: few, expensive-to-change decisions, written with reasons.
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Read `docs/requirements.md`. Use `superpowers:dispatching-parallel-agents`: three Plan subagents, one candidate architecture each (A: [x], B: [y], C: [z]). Return a table against the `must` requirements, under 400 words each. |
-| Middle 1<br/>*Use when:* A candidate depends on something you cannot verify by reading: new technology, load, an integration. | For candidate `B`, name the riskiest assumption and propose a throwaway spike to test it. Label the spike throwaway. |
-| Middle 2<br/>*Use when:* Several candidates look equal and you need one deciding factor. | Compare `A` and `B` on [constraint] only. One table, no prose. |
-| Final | I choose `B` because [reason]. Write `docs/architecture.md` and one ADR per decision. Give each ADR a `Satisfies: REQ-...` line and add Mermaid diagrams. |
+*Initial*
+
+```text
+Read `docs/requirements.md`. Use `superpowers:dispatching-parallel-agents`: three Plan subagents, one candidate architecture each (A: [x], B: [y], C: [z]). Return a table against the `must` requirements, under 400 words each.
+```
+
+*Middle 1*
+
+Use when: A candidate depends on something you cannot verify by reading: new technology, load, an integration.
+
+```text
+For candidate `B`, name the riskiest assumption and propose a throwaway spike to test it. Label the spike throwaway.
+```
+
+*Middle 2*
+
+Use when: Several candidates look equal and you need one deciding factor.
+
+```text
+Compare `A` and `B` on [constraint] only. One table, no prose.
+```
+
+*Final*
+
+```text
+I choose `B` because [reason]. Write `docs/architecture.md` and one ADR per decision. Give each ADR a `Satisfies: REQ-...` line and add Mermaid diagrams.
+```
 
 ### Phase 4: Planning (AI primary)
 
@@ -388,9 +471,11 @@ Goal: tasks small enough for one subagent to finish in a short context.
 
 | Step | Level | Detail |
 |------|-------|--------|
-| Write `docs/plans/<feature>.md` with `superpowers:writing-plans` | AI-led | Each task: goal, files, requirement IDs, first test, done check, one commit. Include a "Not doing" list |
+| Write `docs/plans/<feature>.md` with `superpowers:writing-plans` | AI-led | Each task has one commit, and the plan has a "Not doing" list |
 | Mark independent tasks for parallel worktrees | AI-led | `superpowers:using-git-worktrees` |
 | Approve order, size, scope | Human-required | |
+
+Each task states its goal, files, requirement IDs, first test and done check.
 
 > [!IMPORTANT]
 > **Gate 4 (Human)**
@@ -400,14 +485,37 @@ Goal: tasks small enough for one subagent to finish in a short context.
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Use `superpowers:writing-plans` on `docs/architecture.md` and `docs/requirements.md`. Per task: goal, files, REQ IDs, first failing test, done check. Add a Not doing list. Apply `Ponytail`: no task adds unrequested scope. |
-| Middle 1<br/>*Use when:* A task touches many files, or needs more than one failing test or commit. | Task `T4` is too large. Split it so each task is one commit with one failing test. Keep the REQ IDs. |
-| Middle 2<br/>*Use when:* The plan is approved and you want to run tasks in parallel to save time. | Mark which tasks are independent so they can run in parallel worktrees. List shared files as conflicts. |
-| Final | Check the plan: every must REQ appears in a task, no task exceeds one commit, nothing is outside the Not doing list. List gaps only. |
+*Initial*
+
+```text
+Use `superpowers:writing-plans` on `docs/architecture.md` and `docs/requirements.md`. Per task: goal, files, REQ IDs, first failing test, done check. Add a Not doing list. Apply `Ponytail`: no task adds unrequested scope.
+```
+
+*Middle 1*
+
+Use when: A task touches many files, or needs more than one failing test or commit.
+
+```text
+Task `T4` is too large. Split it so each task is one commit with one failing test. Keep the REQ IDs.
+```
+
+*Middle 2*
+
+Use when: The plan is approved and you want to run tasks in parallel to save time.
+
+```text
+Mark which tasks are independent so they can run in parallel worktrees. List shared files as conflicts.
+```
+
+*Final*
+
+```text
+Check the plan: every must REQ appears in a task, no task exceeds one commit, nothing is outside the Not doing list. List gaps only.
+```
 
 ### Phase 5: Implementation (AI primary)
+
+The diagram shows the loop for one task.
 
 ```mermaid
 flowchart TB
@@ -446,16 +554,46 @@ For large plans, use `superpowers:subagent-driven-development`: a builder subage
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Implement task `T3` of `docs/plans/[feature].md`. First `codegraph_explore` the symbols you will change and state the blast radius. Then `superpowers:using-git-worktrees` and `superpowers:test-driven-development`. `Ponytail`: smallest change. |
-| Middle 1<br/>*Use when:* A test or lint error stays after one fix attempt, or the same error returns. | The test fails with [error]. Use `superpowers:systematic-debugging`: find the root cause before editing. Do not retry the same fix. |
-| Middle 2<br/>*Use when:* CodeGraph shows callers or modules outside the files the plan lists. | Impact is larger than the plan. Stop and tell me before editing. Do not widen scope. |
-| Middle 3<br/>*Use when:* The context is nearly full but the goal is unchanged. At a task boundary use `/clear` instead. | `/compact keep: goal of T3, failing test names, files changed, decisions and why, next step. Drop: dead ends.` |
-| Final | Use `superpowers:verification-before-completion`: run the tests, then `superpowers:requesting-code-review`. If there are no blocking findings, commit with a Conventional Commit message ending in `Refs: REQ-012`. Do not push until I say so. |
+*Initial*
+
+```text
+Implement task `T3` of `docs/plans/[feature].md`. First `codegraph_explore` the symbols you will change and state the blast radius. Then `superpowers:using-git-worktrees` and `superpowers:test-driven-development`. `Ponytail`: smallest change.
+```
+
+*Middle 1*
+
+Use when: A test or lint error stays after one fix attempt, or the same error returns.
+
+```text
+The test fails with [error]. Use `superpowers:systematic-debugging`: find the root cause before editing. Do not retry the same fix.
+```
+
+*Middle 2*
+
+Use when: CodeGraph shows callers or modules outside the files the plan lists.
+
+```text
+Impact is larger than the plan. Stop and tell me before editing. Do not widen scope.
+```
+
+*Middle 3*
+
+Use when: The context is nearly full but the goal is unchanged. At a task boundary use `/clear` instead.
+
+```text
+`/compact keep: goal of T3, failing test names, files changed, decisions and why, next step. Drop: dead ends.`
+```
+
+*Final*
+
+```text
+Use `superpowers:verification-before-completion`: run the tests, then `superpowers:requesting-code-review`. If there are no blocking findings, commit with a Conventional Commit message ending in `Refs: REQ-012`. Do not push until I say so.
+```
 
 ### Phase 6: Testing (AI primary)
  
+Tests move from units to human exploration, and a failure returns to Phase 5.
+
 ```mermaid
 flowchart TB
   U[Unit tests written in Phase 5] --> I[Integration and end-to-end tests from acceptance checks]
@@ -479,14 +617,37 @@ flowchart TB
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | For each `must` REQ in `docs/requirements.md` find the test tagged with its ID. Write missing integration tests from the acceptance checks with `superpowers:test-driven-development`. Update `docs/traceability.md`. |
-| Middle 1<br/>*Use when:* The traceability check shows a test that names a REQ but does not exercise its acceptance check. | The test for `REQ-012` only mentions the ID in a comment. Rewrite it to exercise the acceptance check. |
-| Middle 2<br/>*Use when:* CI fails and the log is long; you do not want it in the main session. | CI fails on [job]. Use a subagent to read the log and return cause and file:line, under 150 words. |
-| Final | Run the full suite. If anything fails, use `superpowers:systematic-debugging` and a subagent to triage: failing test, likely cause, file:line, under 200 words. |
+*Initial*
+
+```text
+For each `must` REQ in `docs/requirements.md` find the test tagged with its ID. Write missing integration tests from the acceptance checks with `superpowers:test-driven-development`. Regenerate `docs/traceability.md`.
+```
+
+*Middle 1*
+
+Use when: The traceability check shows a test that names a REQ but does not exercise its acceptance check.
+
+```text
+The test for `REQ-012` only mentions the ID in a comment. Rewrite it to exercise the acceptance check.
+```
+
+*Middle 2*
+
+Use when: CI fails and the log is long; you do not want it in the main session.
+
+```text
+CI fails on [job]. Use a subagent to read the log and return cause and file:line, under 150 words.
+```
+
+*Final*
+
+```text
+Run the full suite. If anything fails, use `superpowers:systematic-debugging` and a subagent to triage: failing test, likely cause, file:line, under 200 words.
+```
 
 ### Phase 7: Review (Human primary)
+
+Review runs in layers, from the cheapest to the most costly.
 
 ```mermaid
 flowchart TB
@@ -516,14 +677,39 @@ Periodic, per milestone: `ponytail-audit` for the whole repo and `ponytail-debt`
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | `/code-review medium`<br/>(type this slash command yourself, then ask: report only findings you verified in the code) |
-| Middle 1<br/>*Use when:* A review finding contradicts what you know about the code or the intent. | Verify finding 2 in the code. If it is false, say why. Do not change code yet. |
-| Middle 2<br/>*Use when:* The PR touches security, money, concurrency or core modules, where `medium` is not enough. | This diff touches security. Run `/code-review high` on [module] only. |
-| Final | Use `superpowers:receiving-code-review`. Fix findings 1 and 3. Decline 2 because `[reason]`. Rerun the tests and the task review, then update `docs/traceability.md`. |
+*Initial*
+
+```text
+/code-review medium
+```
+
+Type this slash command yourself, then ask: report only findings you verified in the code.
+
+*Middle 1*
+
+Use when: A review finding contradicts what you know about the code or the intent.
+
+```text
+Verify finding 2 in the code. If it is false, say why. Do not change code yet.
+```
+
+*Middle 2*
+
+Use when: The PR touches security, money, concurrency or core modules, where `medium` is not enough.
+
+```text
+This diff touches security. Run `/code-review high` on [module] only.
+```
+
+*Final*
+
+```text
+Use `superpowers:receiving-code-review`. Fix findings 1 and 3. Decline 2 because `[reason]`. Rerun the tests and the task review, then regenerate `docs/traceability.md`.
+```
 
 ### Phase 8: Deployment (Human primary)
+
+A release moves from a merged pull request to production, with human approval before deployment.
 
 ```mermaid
 flowchart TB
@@ -541,18 +727,41 @@ flowchart TB
 
 **Example prompts**
 
-| Prompt | Text |
-|--------|------|
-| Initial | Draft release notes from commits since the last tag and a runbook with rollback steps. Cite only implemented behavior. Open a GitHub Issue for each unknown. |
-| Middle 1<br/>*Use when:* Before tagging, when you doubt the release notes are complete. | Check that every user-visible change since the last tag appears in the release notes with its REQ ID. |
-| Middle 2<br/>*Use when:* Before production deploy, when no tested rollback exists or a step is irreversible (for example a migration). | Write the rollback steps as numbered commands with the expected result of each. Flag anything irreversible. |
-| Final | Use `superpowers:finishing-a-development-branch` and choose the pull request option. Then propose updates to rules, AGENTS.md, and ADRs from what we learned. Propose only; do not apply. |
+*Initial*
+
+```text
+Draft release notes from commits since the last tag and a runbook with rollback steps. Cite only implemented behavior. Open a GitHub Issue for each unknown.
+```
+
+*Middle 1*
+
+Use when: Before tagging, when you doubt the release notes are complete.
+
+```text
+Check that every user-visible change since the last tag appears in the release notes with its REQ ID.
+```
+
+*Middle 2*
+
+Use when: Before production deploy, when no tested rollback exists or a step is irreversible (for example a migration).
+
+```text
+Write the rollback steps as numbered commands with the expected result of each. Flag anything irreversible.
+```
+
+*Final*
+
+```text
+Use `superpowers:finishing-a-development-branch` and choose the pull request option. Then propose updates to rules, AGENTS.md, and ADRs from what we learned. Propose only; do not apply.
+```
 
 ## Traceability: Requirement, Design, Implementation, Test
 
 Goal: for any requirement, find its design, code, and tests in one hop. For any code or test, find the requirement that justifies it. A change to a requirement shows its full impact.
 
 ### The chain
+
+Each requirement links to design, task, code and test.
 
 ```mermaid
 flowchart TB
@@ -627,7 +836,11 @@ grep -oE 'REQ-[0-9]+' docs/requirements.md | sort -u |
 > [!IMPORTANT]
 > Code or tests that cite no requirement are scope creep. Remove them or write the requirement first.
 
-Pitfalls: IDs renumbered after edits (never reuse or renumber), matrix updated by hand and drifting (generate it and let CI verify), tests that only mention the ID in a comment (the reviewer checks the test really exercises the acceptance check).
+Pitfalls to avoid:
+
+- IDs renumbered after edits. Never reuse or renumber them.
+- A matrix updated by hand, which drifts. Generate it and let CI verify it.
+- Tests that only mention an ID. The reviewer checks that each test exercises the acceptance check.
 
 ## Claude memory model: what is loaded, when, and what it costs
 
@@ -635,15 +848,17 @@ Claude starts every session with no memory of the last one. Everything it knows 
 
 ### Principle: write only what Claude cannot know
 
-Claude already knows languages, frameworks, common patterns, and what each installed skill does. Repeating that in `AGENTS.md` or a rule costs tokens on every turn and adds nothing. But if you leave out what is specific to your project, Claude guesses, reads many files to find out, tries the wrong thing, or asks you. That also burns tokens, and it produces errors.
+Claude already knows languages, frameworks, common patterns and what each installed skill does. Repeating that costs tokens on every turn and adds nothing.
+
+Leaving out project facts also costs tokens. Claude then guesses, reads many files, tries the wrong thing or asks you.
 
 | Write | Do not write |
 |-------------------------------|-----------------------------------------------|
 | Your internal concepts, terms, and architecture rules | How a language, framework, or library works |
-| Your workflow: which tool owns which phase, review cadence, when to stop and ask | What a skill does. The skill already carries its own steps (TDD, brainstorming, planning) |
+| Your workflow: which tool owns which phase, review cadence, when to stop and ask | What a skill does, because the skill carries its own steps |
 | Commands and paths specific to this repo: the venv, how to run one test, special access | Standard commands that work by default |
 | Deviations from common convention, such as "no enums here" | General best practice: small functions, clear names |
-| Where each kind of fact belongs in your layers | Directory listings and symbol lists. CodeGraph finds them |
+| Where each kind of fact belongs in your layers | Directory listings and symbol lists, which CodeGraph finds |
 | Decisions and their reasons, as a link to the ADR | The full text of the decision |
 | Gotchas that cost you time before | Anything the code or tests already show clearly |
 
@@ -652,22 +867,27 @@ Claude already knows languages, frameworks, common patterns, and what each insta
 
 ### Layers
 
+> [!NOTE]
+> This behavior is not verified yet. See [the open issue](https://github.com/honghai25985/human-claude-collaboration/issues/1).
+
 | Layer | Location | Loaded | Cost | Put here |
 |-------|----------|--------|------|----------|
 | User `CLAUDE.md` | `~/.claude/CLAUDE.md` | Every session, every project | Every turn | Personal habits that apply everywhere (for example `@RTK.md`) |
-| Project `AGENTS.md`, imported by `CLAUDE.md` | repo root, committed | Every session in this repo | Every turn | Project concepts, commands, architecture rules. Short |
+| Project `AGENTS.md`, imported by `CLAUDE.md` | repo root, committed | Every session in this repo | Every turn | Short list of project concepts, commands and architecture rules |
 | `CLAUDE.local.md` | repo root, not committed | Every session on this machine | Every turn | Private paths, hosts, preferences |
-| Rules | `.claude/rules/*.md` | Without `paths:` front matter: every session. With `paths:`: when matching files are touched | Every turn, or only when relevant | Coding standards by file type |
-| Skills | plugins or `.claude/skills/` | Name and description listed every session. Full instructions only when invoked | Small always, large on use | Reusable procedures: brainstorm, plan, TDD, review |
-| Agents (subagents) | `.claude/agents/*.md` | Description listed. The whole prompt runs in a separate context when spawned | Small always. The work stays out of the main context | Isolated, noisy, or read-only jobs that return a short result |
+| Rules | `.claude/rules/*.md` | Every session, or with `paths:` only for matching files | Every turn, or only when relevant | Coding standards by file type |
+| Skills | plugins or `.claude/skills/` | Description every session, full text when invoked | Small always, large on use | Reusable procedures: brainstorm, plan, TDD, review |
+| Agents (subagents) | `.claude/agents/*.md` | Description listed, prompt runs in a separate context | Small, and the work stays out of the main context | Isolated, noisy, or read-only jobs that return a short result |
 | Hooks and `settings.json` | `.claude/settings.json` | Run by the program, not the model | Zero, unless output is sent back | Guarantees (lint after edit) and defaults such as the model |
 | Project files | `docs/` | Only when read | Only when read | Specs, plans, ADRs, traceability matrix: state between phases |
-| Auto memory | `~/.claude/projects/<project>/memory/` | Index (`MEMORY.md`) every session. Entries when relevant | Small | Facts Claude learned about you and the project that the repo does not record |
+| Auto memory | `~/.claude/projects/<project>/memory/` | Index (`MEMORY.md`) every session, entries when relevant | Small | Facts Claude learned about you and the project that the repo does not record |
 
 Two facts drive the design of this workflow:
 
 1. **Always-loaded content is paid every turn.** A 200-line `AGENTS.md` plus several large rule files cost tokens on every message.
 2. **Skills and agents are cheap until used.** Put procedures in skills and noisy work in subagents, not in `AGENTS.md`.
+
+The decision tree shows where a new piece of knowledge belongs.
 
 ```mermaid
 flowchart TB
@@ -706,14 +926,18 @@ The file grows by one fact at a time, when a phase produces a fact Claude would 
 | Phase | Adds to `AGENTS.md` | Why Claude cannot know it before |
 |-------|---------------------|----------------------------------|
 | 0 Setup | The skeleton | Project name, purpose and rule deviations |
-| 1 Ideation | The one-line purpose. Optionally 5 to 10 domain terms with their meaning | The vision exists only after the interview. The rest of the skeleton already covers this phase |
+| 1 Ideation | The one-line purpose and a few domain terms | The vision exists only after the interview |
 | 2 Requirements | The ID and priority convention if it differs from `REQ-NNN`, must/should/may | The requirement scheme is yours |
-| 3 Architecture | `## Architecture`: layers, who may call whom, where each kind of fact belongs. The chosen language and framework, then delete rule files for languages you do not use | Decisions made in this phase; they are the main thing Claude would otherwise guess |
-| 4 Planning | Nothing. The plan lives in `docs/plans/<feature>.md`. Add `## Sibling checkouts` only if the work spans several repositories | State belongs in files, not in the always-loaded file |
-| 5 Implementation | `## Commands`: run all tests, run one test, lint, build. Gotchas that cost time (a build quirk, a required environment) | The toolchain only exists once the skeleton exists |
-| 6 Testing | Nothing. The tag convention and traceability link are already in the rules. Machine-specific test access (test host, environment variable names) goes in `CLAUDE.local.md`. Team-wide how-to goes in `docs/running-tests.md`, linked from `## Commands` | Test setup is specific to your environment, and mostly to your machine |
+| 3 Architecture | `## Architecture`: layers and who may call whom | These are the main things Claude would guess |
+| 4 Planning | Nothing | State belongs in files |
+| 5 Implementation | `## Commands` to test, lint and build, and gotchas that cost time | The toolchain only exists once the skeleton exists |
+| 6 Testing | Nothing | Test access is specific to a machine |
 | 7 Review | A new rule line only when the same review finding appears twice; move it to the matching rule file if it is language-specific | Repeated findings show what Claude keeps getting wrong |
 | 8 Deployment | Release and deploy commands, environment names (never secrets), rollback pointer | Release process is yours |
+
+- After Phase 3, delete rule files for languages you do not use.
+- The plan lives in `docs/plans/<feature>.md`.
+- Put test hosts and variable names in `CLAUDE.local.md`.
 
 Housekeeping at every phase boundary, before `/clear`:
 
@@ -766,16 +990,22 @@ Template:
 Source: the `.claude/` folder of this repository. Copy it into each project.
 
 > [!IMPORTANT]
-> **Adapt before use.** These rules are defaults written by one author for one style of work. They are strict on purpose (documentation on every function, strict-mode lint, small functions). A project with its own conventions, linter config, or doc tooling must change or delete rules to match. The bundle itself says project conventions win (`code-docs.md`, `design.md`, `git.md`), but Claude only follows that if the project's conventions are written down, in `AGENTS.md` or in the changed rule files. Review every file with the team before the first feature.
+> **Adapt before use.** These rules are strict defaults written for one style of work.
+>
+> Change or delete rules that do not match your conventions, linter config or documentation tools.
+>
+> Project conventions win, but Claude follows them only if they are written down. Put them in `AGENTS.md` or in the rule files.
+>
+> Review every file with the team before the first feature.
 
 ### Contents
 
 | File | Loads | What it enforces |
 |------|-------|------------------|
-| `rules/design.md` | Every session | Lean and clean design: build only what the task needs; functions of at most 40 lines, 3 nesting levels, 4 parameters, complexity 10; patterns only for a present force; no Singletons; delete dead code |
-| `rules/code-docs.md` | Every session | File header on every file; docs on every function and public API (params, return, errors, side effects); inline comments explain why, not what; no magic constants, units in names; strict mode, zero warnings, never suppress without a reason |
+| `rules/design.md` | Every session | Small, clean design and needs-driven patterns |
+| `rules/code-docs.md` | Every session | Documented code and zero warnings |
 | `rules/workflow.md` | Every session | One owner per phase, task sizing, stop-and-ask triggers, subagent models |
-| `rules/git.md` | Every session | A `features/<name>` branch per change; a complete, working commit at the end of each turn; push only when asked, lint-clean, tested and reviewed; offer tags at milestones; never `--no-verify`; one logical change per commit; stage explicit paths; update related docs in the same commit; Conventional Commits |
+| `rules/git.md` | Every session | Branches, commits, gates, pull requests and tags |
 | `rules/docs.md` | Only for `**/*.md` | Technical writing: plain English, evidence-based claims, fixed section order (TOC, Prerequisites, Assumptions), Mermaid rules, no mention of the authoring process |
 | `rules/config.md` | Only for `yaml, yml, toml, ini, cfg, conf, json` | Header block and comments on non-obvious keys; `yamllint --strict` |
 | `rules/python.md` | Only for `.py, .pyi` | Google docstrings; `mypy --strict`; `ruff` doc and complexity checks; no bare `except` |
@@ -783,16 +1013,26 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 | `rules/rust.md` | Only for `.rs` | Rustdoc on every item; `clippy -D warnings`; workspace lints; lean lints and unused-dependency check |
 | `rules/js-ts.md` | Only for JS and TS files | JSDoc or TSDoc; TS `strict`, no `any`, no `!`; ESLint complexity rules |
 | `rules/shell.md` | Only for shell files | Google Shell Style; `set -euo pipefail`; `shellcheck` clean |
-| `hooks/lint-changed.sh` | After every `Edit`, `MultiEdit`, `Write` | Runs the fast linter for the file type (`ruff`, `mypy --strict`, `clang-tidy`, `cargo clippy`, project `eslint`, `shellcheck`, `yamllint --strict`, `markdownlint-cli2`). Exit 2 sends findings back to Claude. Skips when the linter is absent |
+| `hooks/lint-changed.sh` | After every file edit | Runs the linter for the file type |
 | `settings.json` | Always | Registers the hook, turns off Claude attribution in commits and pull requests, and enables the Superpowers, code review and Ponytail plugins |
 | `.markdownlint.json` (repository root) | Markdown lint | Turns off the line-length and inline-HTML checks |
 | `agents/rules-reviewer.md` | Before each push | Checks the diff against the rules and returns PASS or FAIL |
 | `rules/architecture.md`, `testing.md`, `licenses.md`, `backlog.md` | Every session | Layering and untrusted data; tests and traceability; sources and licenses; GitHub Issues as the backlog |
 
+`design.md` limits functions to 40 lines, 3 nesting levels, 4 parameters and complexity 10.
+
+- `code-docs.md` asks for file headers, item documentation, comments that explain why, and named constants.
+- `git.md` asks for one branch per change, complete commits, and gates before a push.
+- The hook sends findings back to Claude. It skips linters that are not installed.
+
 > [!NOTE]
-> Why this matters for cost: the always-loaded rule files are paid on every session. The path-scoped files load only when a matching file is touched, so deleting unused languages saves little, but deleting unused rules in the always-loaded files saves tokens every turn.
+> Why this matters for cost: every session pays for the always-loaded rules.
+>
+> Path-scoped files load only for matching files. Trimming the always-loaded rules therefore saves the most.
 
 ### How the rules interact with the workflow
+
+A change is committed only after the hook, the tests and the review.
 
 ```mermaid
 flowchart TB
@@ -811,10 +1051,10 @@ flowchart TB
 | Documentation depth in `code-docs.md` | Relax "every function" to "public API" for internal code; match your doc tool (Doxygen, Sphinx, TypeDoc) |
 | Thresholds in `design.md` | Raise or lower the 40-line, 3-nesting, 4-parameter, complexity-10 defaults to your lint config |
 | Commit format in `git.md` | Replace Conventional Commits with your Jira key format or commit skill; the bundle allows this |
-| Strictness in language files | Align with your CI. The bundle says never to loosen existing settings, and to propose changes instead |
+| Strictness in language files | Align with your CI, and propose changes instead of loosening settings |
 | `docs.md` | Keep for customer-facing docs; plans, ADRs and the vision document are already exempt |
 | Hook | Add linters for your stack; set `CLAUDE_LINT_CPP_BUILD_DIR` if your build directory is not `build` |
-| `settings.json` | Add a default `model` to match your plan (see model strategy). Rules files cannot set a model |
+| `settings.json` | Add a default `model` that matches your plan |
 
 Record every deviation in the `## Deviations from the rules` section of `AGENTS.md`.
 
@@ -848,26 +1088,29 @@ The table uses Fable 5.2 (`claude-fable-5-2`), Opus 5.6 (`claude-opus-5-6`), Son
 ### Decision rules
 
 1. **Plan high, build standard.** A strong model writes the plan once; a standard model executes small, well-specified tasks. A precise plan is what lets a cheaper model succeed.
-2. **Escalate on evidence, not on feeling.** Move up one tier after two failed attempts on the same problem (failing test still red, same lint error returns). Do not start high "just in case".
-3. **De-escalate for read-only and mechanical work.** If the output is a list, a summary, or a rename that tests or the diff can verify, use Light.
+2. **Escalate on evidence, not on feeling.** Move up one tier after two failed attempts on the same problem. Do not start high "just in case".
+3. **De-escalate for read-only and mechanical work.** Use Light for a list or a summary. Use it for a rename that tests can verify.
 4. **Reviewers are at least as strong as the writer.** A weaker reviewer misses what a stronger writer got subtly wrong. For task review, Standard is enough when the writer is Standard.
 5. **Risk raises the floor.** Security, money, data loss, concurrency, and safety-relevant code get High for design and review, regardless of size.
 6. **Size raises the floor for reasoning, not for typing.** A large but repetitive change (rename across 50 files) is Light or Standard. A 10-line change in a concurrency core is High.
 7. **Do not switch models mid-session without reason.** A switch discards the prompt cache and you pay to reload the context. Switch at phase boundaries, when you clear context anyway.
 8. **Tune effort before tier.** Raise reasoning effort on the same model first for a hard task; it is often cheaper than moving up a tier. Use low effort for lookups. The `Agent` tool accepts an effort setting; set it only when you intend to.
-9. **Set models in files, not by memory.** Put the project default in `.claude/settings.json`, a per-agent model in agent front matter, and the subagent policy in `.claude/rules/workflow.md`, so choices are repeatable.
+9. **Set models in files, not by memory.** Set the project default in `.claude/settings.json` and agent models in agent front matter. Keep the subagent policy in `.claude/rules/workflow.md`.
 10. **Measure.** Track tokens and rework per feature. If Standard fails more than a few times per feature on a task class, move that class up one tier. If High never finds anything Standard missed, move it down.
 
 ### How to specify a model
 
+> [!NOTE]
+> This behavior is not verified yet. See [the open issue](https://github.com/honghai25985/human-claude-collaboration/issues/1).
+
 | Where | How | Scope |
 |-------|-----|-------|
 | Project default | `"model": "sonnet"` in `.claude/settings.json` (not set in the bundle) | Main session in this repo |
-| Session | `/model` | Current session. Discards the prompt cache, so switch at `/clear` |
+| Session | `/model` | Current session, so switch at `/clear` to keep the cache |
 | Agent file | `model:` in the front matter of `.claude/agents/*.md` | That subagent |
-| One subagent call | The `model` parameter of the Agent tool. `workflow.md` states the policy ("haiku for search, sonnet for review") so Claude picks it | One spawn |
+| One subagent call | The `model` parameter of the Agent tool, following `workflow.md` | One spawn |
 | Plugin skills and agents | Follow the session model unless the plugin sets one | |
-| Rules files | Cannot set a model. They are text only | |
+| Rules files | Cannot set a model | |
 
 To save tokens, set the main session to Sonnet in `settings.json`, the Standard tier where most turns are spent. The `workflow.md` rule carries the subagent policy. Raise the tier with `/model` at the start of Phases 1 to 4, then return to Sonnet.
 
@@ -904,9 +1147,13 @@ Check first with `/context` (what is filling the window).
 
 | Command | What it does | Use it when | Avoid it when |
 |---------|--------------|-------------|---------------|
-| `/compact [focus]` | Replaces the conversation with a summary, same session | You are mid-task, the goal is unchanged, and you still need the decisions made so far. Run it early, before the window is nearly full, and always give a focus | You are at a phase boundary. The last direction was wrong (the summary keeps the wrong ideas). You need exact text such as an error message or a diff |
-| `/clear` | Empties the context completely | Phase boundary. Task committed. A failed approach (start clean instead of carrying the confusion). An unrelated task. After heavy exploration or log reading | State is only in the chat and not yet in a file |
-| `/resume` | Reopens an old session with its full history | You must continue an interrupted session | You can restart from a handoff file. Reloading history costs tokens |
+| `/compact [focus]` | Replaces the conversation with a summary | The goal is unchanged | At a phase boundary |
+| `/clear` | Empties the context | A phase or task is done | State exists only in the chat |
+| `/resume` | Reopens an old session | A session was interrupted | A handoff file is enough |
+
+- Compact early, and always give a focus. A summary keeps wrong ideas and loses exact text such as errors.
+- Also clear after a failed approach, an unrelated task or heavy log reading.
+- Resuming reloads the history, which costs tokens.
 
 > [!WARNING]
 > Auto-compaction happens when the window is full. It has no focus hint and often drops the details you need, so **compact manually before that point**.
@@ -940,7 +1187,7 @@ flowchart TB
 ### Other specific rules
 
 1. **Plugins you do not use still cost tokens.**<br/>Disable plugins, skills, and MCP servers a project does not need.
-2. **Keep always-loaded files small.**<br/>`AGENTS.md` at about 60 lines or fewer. An `@file` import loads the whole file every session, so import only what every session needs. Delete rules you do not use from the always-loaded files.
+2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. An `@file` import loads every session. Delete unused rules.
 3. **Reference files; do not paste them.**<br/>Say "read `docs/x.md`", not the content. Point at a log path instead of pasting the log.
 4. **Limit answer sizes in the prompt.**<br/>"Under 300 words", "findings only", "diff only, no explanation".
 5. **Look up code with `codegraph_explore` first.**<br/>If you must read a file, read the line range.
@@ -949,7 +1196,7 @@ flowchart TB
 8. **Let tools find mechanical errors.**<br/>Hook and CI find lint and type errors in seconds. Do not spend model turns on them.
 9. **Fix the plan, not the code.**<br/>A wrong plan found at Phase 4 costs far less than rework found at Phase 7.
 10. **Keep tasks small.**<br/>One task should fit one short context and one commit.<br/>Large tasks force `/compact`.
-11. **Reviews at gates only.**<br/>Task review per task,<br/>`/code-review` once per PR,<br/>`ponytail-audit` per milestone.
+11. **Reviews at gates only.**<br/>Review each task, run `/code-review` once per PR, and audit per milestone.
 12. **Use the lowest `/code-review` level that fits the risk.**<br/>`max` and `ultra` only by explicit decision.
 13. **Trim output tokens.**<br/>Caveman in chat-heavy phases. RTK always on; check `rtk gain` to see the effect.
 14. **Never skip tests to save tokens.**<br/>Rework costs more.
@@ -958,8 +1205,8 @@ flowchart TB
 
 | Conflict | Resolution |
 |----------|------------|
-| Ponytail prefers minimal comments; `code-docs.md` requires file headers and item docs | Ponytail decides what to build. `code-docs.md` decides how touched code is documented. Do not add code only to document it. Relax `code-docs.md` if the team finds it too heavy |
-| Ponytail allows trivial changes without tests; Superpowers TDD wants tests first | TDD for logic with branches, parsing, money, or security. One small check for trivial changes |
+| Ponytail prefers few comments, and `code-docs.md` requires documentation | Ponytail decides what to build; `code-docs.md` decides how to document it |
+| Ponytail and TDD differ on trivial changes | Use TDD for real logic and one small check otherwise |
 | Brainstorming commits specs to `docs/superpowers/specs/` | Keep them there; reference them from `docs/requirements.md` |
 | Superpowers skills may suggest commits; `git.md` requires complete commits with clean lint and passing tests, and a clean review before a push | `git.md` wins |
 | `docs.md` forbids describing plans or ideas; vision, plans, and ADRs do | `docs.md` exempts plans, specs, ADRs and the vision document |
