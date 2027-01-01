@@ -9,8 +9,8 @@
 #   - Skip silently when a linter is not installed or not applicable.
 #   Not responsible for: full builds, tests, or tsc (leave those to CI).
 # Dependencies: jq or python3 (parse hook JSON). Optional linters: ruff, mypy,
-#   clang-tidy, cargo clippy, project-local eslint, shellcheck, yamllint,
-#   markdownlint-cli2.
+#   clang-tidy, cargo clippy, project-local eslint, php, project-local
+#   phpstan, ruby, rubocop, shellcheck, yamllint, markdownlint-cli2.
 # Constraints:
 #   - Reads hook JSON on stdin. Exit 0 = pass; exit 2 = stderr goes to Claude.
 #   - Must finish within the hook timeout; Rust lints the whole crate.
@@ -23,6 +23,8 @@ readonly EXIT_FEEDBACK=2
 readonly CPP_BUILD_DIR="${CLAUDE_LINT_CPP_BUILD_DIR:-build}"
 # Project-local ESLint; a global one may not match the project's config.
 readonly ESLINT_BIN="node_modules/.bin/eslint"
+# Project-local PHPStan, installed by Composer.
+readonly PHPSTAN_BIN="vendor/bin/phpstan"
 
 #######################################
 # Prints tool_input.file_path from the hook JSON.
@@ -74,7 +76,7 @@ find_cargo_manifest() {
 #######################################
 # Runs every applicable linter on one file. Keeps going after a failure so
 # Claude sees all findings in one round.
-# Globals:   CPP_BUILD_DIR, ESLINT_BIN
+# Globals:   CPP_BUILD_DIR, ESLINT_BIN, PHPSTAN_BIN
 # Arguments: $1 - path of the edited file.
 # Outputs:   Linter diagnostics on stdout/stderr.
 # Returns:   0 when clean or skipped, 1 when any linter reported findings.
@@ -103,6 +105,17 @@ lint_file() {
       ;;
     *.js | *.mjs | *.cjs | *.jsx | *.ts | *.tsx | *.mts | *.cts)
       if [[ -x "${ESLINT_BIN}" ]]; then "${ESLINT_BIN}" --max-warnings=0 "${file}" || status=1; fi
+      ;;
+    *.php)
+      if has php; then php -l "${file}" || status=1; fi
+      if [[ -x "${PHPSTAN_BIN}" ]]; then
+        "${PHPSTAN_BIN}" analyse --no-progress --error-format=raw "${file}" || status=1
+      fi
+      ;;
+    *.rb | *.rake | *.gemspec)
+      if has ruby; then ruby -c "${file}" || status=1; fi
+      # --force-exclusion keeps the project's excluded files excluded.
+      if has rubocop; then rubocop --force-exclusion "${file}" || status=1; fi
       ;;
     *.sh | *.bash)
       if has shellcheck; then shellcheck "${file}" || status=1; fi
