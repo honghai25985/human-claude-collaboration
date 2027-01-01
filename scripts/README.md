@@ -15,14 +15,14 @@
 
 - A git clone of this repository. The script copies only the files that git tracks.
 - `bash` and `git`.
-- For `--draft` only: the Claude Code command-line tool (`claude`), signed in, version 2.1.248 or later ([CLI reference](https://code.claude.com/docs/en/cli-reference)).
+- For `--draft` only: the Claude Code command-line tool (`claude`), signed in, version 2.1.248 or later ([command-line reference](https://code.claude.com/docs/en/cli-reference)).
   - The draft run ignores your settings files, so sign-in configured only there does not apply.
 
 ## Assumptions
 
 - The project directory already exists.
 - You run the commands on Linux. Other systems are not tested; see [issue #1](https://github.com/honghai25985/human-claude-collaboration/issues/1).
-- The rules in the bundle expect a git repository on GitHub and a signed-in `gh`. See the [guide's assumptions](../README.md#assumptions).
+- The rules in the bundle expect a git repository on GitHub and a signed-in GitHub command-line tool (`gh`). See the [guide's assumptions](../README.md#assumptions).
 
 ## What deploy.sh does
 
