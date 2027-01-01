@@ -142,6 +142,18 @@ class DeployTest(unittest.TestCase):
         text = (self.target / "AGENTS.md").read_text("utf-8")
         self.assertEqual(text, "# Project: demo\n")
 
+    def test_temporary_copy_overwrites_nothing(self) -> None:
+        """Test case: TC-111. Verifies: README "Phase 0"."""
+        victim = self.target.parent / "victim"
+        victim.write_text("keep\n", encoding="utf-8")
+        (self.target / "CLAUDE.md.deploy-tmp").symlink_to(victim)
+        mine = self.target / "AGENTS.md.deploy-tmp"
+        mine.write_text("mine\n", encoding="utf-8")
+        self.assertEqual(self.deploy(str(self.target)).returncode, 0)
+        self.assertEqual(victim.read_text("utf-8"), "keep\n")
+        self.assertEqual(mine.read_text("utf-8"), "mine\n")
+        self.assertFalse((self.target / "CLAUDE.md").is_symlink())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -64,7 +64,7 @@ refuse_linked_folders() {
 #   Non-zero if a file cannot be listed or copied.
 #######################################
 copy_bundle() {
-  local target="$1" files file
+  local target="$1" files file tmp
   files="$(git -C "${SOURCE_DIR}" ls-files .claude CLAUDE.md AGENTS.md .markdownlint.json)"
   [[ -n "${files}" ]] || die "git tracks no bundle files in ${SOURCE_DIR}"
   refuse_linked_folders "${target}" "${files}"
@@ -75,8 +75,10 @@ copy_bundle() {
     fi
     mkdir -p "$(dirname "${target}/${file}")"
     # Rename after copying, so an interrupted run leaves no partial file to keep.
-    cp -p "${SOURCE_DIR}/${file}" "${target}/${file}.deploy-tmp"
-    mv "${target}/${file}.deploy-tmp" "${target}/${file}"
+    # mktemp creates a new file, so no existing file or link is written to.
+    tmp="$(mktemp "${target}/${file}.XXXXXX")"
+    cp -p "${SOURCE_DIR}/${file}" "${tmp}"
+    mv "${tmp}" "${target}/${file}"
   done <<<"${files}"
 }
 
