@@ -48,7 +48,7 @@ In practice:
 | **Human-required** | The human does it, and AI only prepares input |
 
 > [!NOTE]
-> Read the diagrams as follows. Each box is a phase, and each arrow is one piece of work.
+> In sequence diagrams, columns are actors and arrows are pieces of work.
 > An arrow from Human to Human is work only a person can do. `Gate N` marks the approval that closes a phase.
 
 ## Skills and workflow
@@ -140,15 +140,27 @@ flowchart TB
   I1 --> TT1[Failing test: TDD]
   TT1 --> FX[Fix: Ponytail keeps it minimal]
   FX --> RV1[Task review: requesting-code-review]
+  RV1 -- blocking findings --> FX
+  RV1 -- no blockers --> HU{Human reads diff and asks to push?}
   T -- feature --> I2[Impact: codegraph_explore]
   I2 --> BS[Design: brainstorming, one spec]
-  BS --> PL[Plan: writing-plans with Not doing list]
-  PL --> LP[Per task: worktree, TDD, Ponytail]
+  BS --> AS{Human approves spec?}
+  AS -- no --> BS
+  AS -- yes --> PL[Plan: writing-plans with Not doing list]
+  PL --> AP{Human approves plan?}
+  AP -- no --> PL
+  AP -- yes --> LP[Per task: worktree, TDD, Ponytail]
   LP --> RV2[Task review: requesting-code-review]
+  RV2 -- blocking findings --> LP
   RV2 -- next task --> LP
-  RV2 -- all tasks done --> PR[PR review: /code-review once]
-  RV1 --> PR
-  PR --> HU[Human review and merge]
+  RV2 -- all tasks done --> HU
+  HU -- changes --> RW[Claude: fix, test and review again]
+  RW --> HU
+  HU -- push --> RR{Verification and rules-reviewer pass?}
+  RR -- no --> RW
+  RR -- yes --> PR[Claude: push and open PR]
+  PR --> CR[PR review: /code-review once]
+  CR --> MG[Human review and merge]
 ```
 
 Why each rule exists:
@@ -168,13 +180,16 @@ Code review has two owners: Superpowers `requesting-code-review` per task and `/
 
 ### Lifecycle overview
 
-The diagram shows the order of the nine phases.
+The diagram shows the order of the nine phases and where work returns to an earlier one.
 
 ```mermaid
 flowchart TB
   P0["0 Setup"] --> P1["1 Ideation"] --> P2["2 Requirements"]
   P2 --> P3["3 Architecture"] --> P4["4 Planning"] --> P5["5 Implementation"]
   P5 --> P6["6 Testing"] --> P7["7 Review"] --> P8["8 Deployment"]
+  P6 -- defects --> P5
+  P7 -- findings --> P5
+  P8 -- change request --> P2
 ```
 
 > [!TIP]
@@ -182,53 +197,51 @@ flowchart TB
 
 #### Phases 0 to 4: set direction
 
-This sequence shows who does what while the direction is set.
+This sequence shows who does what while the direction is set. A rejected gate repeats its phase.
 
 ```mermaid
 sequenceDiagram
   actor H as Human
   participant A as Claude and subagents
 
-  opt Phase 0 Setup - Human primary
-    H->>A: copy rules to .claude, install linters, init CodeGraph
-    A-->>H: draft AGENTS.md from repo facts
-    H->>H: adapt rules to project, wire CI
-    Note over H,A: Gate 0 - Human
-  end
+  Note over H,A: Phase 0 Setup - Human primary
+  H->>H: copy rules, install linters, init CodeGraph
+  H->>A: draft AGENTS.md from repo facts
+  A-->>H: AGENTS.md draft
+  H->>H: adapt rules to project, wire CI
+  Note over H,A: Gate 0 - Human
 
-  opt Phase 1 Ideation - Human primary
-    H->>A: problem, users, success measure in own words
-    A->>A: brainstorming interview, prior-art research in subagent
-    A-->>H: docs/vision.md draft
-    H->>A: edit, set non-goals, approve
-    Note over H,A: Gate 1 - Human
-  end
+  Note over H,A: Phase 1 Ideation - Human primary
+  H->>A: problem, users, success measure in own words
+  A->>H: interview questions, one at a time
+  H->>A: answers
+  A->>A: prior-art research in subagent
+  A-->>H: docs/vision.md draft
+  H->>A: edit, set non-goals, approve
+  Note over H,A: Gate 1 - Human
 
-  opt Phase 2 Requirements - AI primary
-    H->>A: write requirements from the vision
-    A->>A: draft REQ IDs with acceptance checks
-    A->>A: fresh-context challenger subagent finds gaps
-    A-->>H: requirements.md plus open points
-    H->>A: set priorities, cut scope, sign off
-    Note over H,A: Gate 2 - Human
-  end
+  Note over H,A: Phase 2 Requirements - AI primary
+  H->>A: write requirements from the vision
+  A->>A: draft REQ IDs with acceptance checks
+  A->>A: fresh-context challenger subagent finds gaps
+  A-->>H: requirements.md plus open points
+  H->>A: set priorities, cut scope, sign off
+  Note over H,A: Gate 2 - Human
 
-  opt Phase 3 Architecture - Human primary
-    H->>A: constraints, ask for 2 or 3 candidates
-    A->>A: parallel Plan subagents
-    A-->>H: comparison table with risk and cost
-    H->>H: choose and record the reason
-    A-->>H: architecture.md and ADRs citing REQ IDs
-    H->>A: approve, accept risks
-    Note over H,A: Gate 3 - Human
-  end
+  Note over H,A: Phase 3 Architecture - Human primary
+  H->>A: constraints, ask for 2 or 3 candidates
+  A->>A: parallel Plan subagents
+  A-->>H: comparison table with risk and cost
+  H->>A: chosen option and reason
+  A-->>H: architecture.md and ADRs citing REQ IDs
+  H->>A: approve, accept risks
+  Note over H,A: Gate 3 - Human
 
-  opt Phase 4 Planning - AI primary
-    H->>A: write the task plan
-    A-->>H: plan with tasks, REQ IDs, Not doing list
-    H->>A: approve order, size, scope
-    Note over H,A: Gate 4 - Human
-  end
+  Note over H,A: Phase 4 Planning - AI primary
+  H->>A: write the task plan
+  A-->>H: plan with tasks, REQ IDs, Not doing list
+  H->>A: approve order, size, scope
+  Note over H,A: Gate 4 - Human
 ```
 
 #### Phases 5 to 8: build and ship
@@ -239,48 +252,68 @@ This sequence shows who does what from code to release.
 sequenceDiagram
   actor H as Human
   participant A as Claude and subagents
+  participant CI as CI
 
-  opt Phase 5 Implementation - AI primary
-    H->>A: implement task Tn in a worktree
-    loop each task
-      A->>A: CodeGraph blast radius, failing test, smallest change
-      A->>A: hook lints edits, tests run, task review
-    end
-    A-->>H: diff, receipt, task review result
-    opt shortcut touches safety, security or public API
+  Note over H,CI: Phase 5 Implementation - AI primary
+  H->>A: implement the approved plan
+  A->>A: create features/name branch and worktree
+  loop each task
+    A->>A: CodeGraph blast radius
+    opt spec conflict, scope growth or risky shortcut
       A-->>H: stop and ask
       H->>A: decision
     end
-    H->>H: read the diff
-    H->>A: approve push
-    Note over H,A: Gate 5 - Machine plus Human
+    A->>A: failing test, smallest change, docs, hook, tests
+    A->>A: commit, task review, fix blocking findings
   end
+  loop until the human approves
+    A-->>H: diff, receipt, review results
+    H->>A: changes, or approval to push
+  end
+  A->>A: verification and rules-reviewer
+  A->>CI: push and open the pull request
+  Note over H,CI: Gate 5 - Machine plus Human
 
-  opt Phase 6 Testing - AI primary
-    A->>A: write integration tests from acceptance checks
-    A->>A: CI full suite, subagent triages failures
+  Note over H,CI: Phase 6 Testing - AI primary
+  A->>A: write integration tests from acceptance checks, commit
+  H->>A: push
+  A->>CI: push, CI runs the full suite
+  loop until CI is green and no defects remain
+    CI-->>A: results
+    A->>A: subagent triages failures, fix as in Phase 5
     A-->>H: coverage of must requirements, failure summary
     H->>H: exploratory, hardware, UX testing
-    H->>A: findings to fix
-    Note over H,A: Gate 6 - Machine plus Human
+    H->>A: findings to fix, then push
+    A->>CI: push the fixes
   end
+  Note over H,CI: Gate 6 - Machine plus Human
 
-  opt Phase 7 Review - Human primary
-    A->>A: task review per task, then /code-review once per PR
-    A-->>H: verified findings
-    H->>H: final review of intent and architecture fit
-    H->>A: fix or decline each finding with a reason
-    H->>H: merge and accept ownership
-    Note over H,A: Gate 7 - Human
+  Note over H,CI: Phase 7 Review - Human primary
+  H->>A: /code-review once for the pull request
+  A-->>H: verified findings
+  H->>H: review intent and architecture fit
+  loop until no open findings
+    H->>A: fix, decline with a reason, or file an issue
+    A->>A: verify, fix, test, task review, rules-reviewer
+    A-->>H: result
   end
+  H->>H: merge on GitHub and accept ownership
+  A->>A: delete the branch, sync main
+  Note over H,CI: Gate 7 - Human
 
-  opt Phase 8 Deployment - Human primary
-    A-->>H: release notes and runbook draft
-    H->>H: verify, write rollback plan, approve release
-    H->>H: trigger CI deploy
-    A-->>H: post-release summary and rule updates proposed
-    Note over H,A: Gate 8 - Human
+  Note over H,CI: Phase 8 Deployment - Human primary
+  CI->>CI: build and package from clean checkout
+  A-->>H: release notes and runbook draft
+  H->>H: write rollback plan
+  H->>CI: deploy to staging and smoke test
+  H->>H: verify behavior
+  H->>CI: approve and deploy to production
+  opt staging or production fails
+    H->>CI: roll back if deployed, return to Phase 5
   end
+  A-->>H: post-release summary, proposed rule updates
+  H->>A: approve or reject updates
+  Note over H,CI: Gate 8 - Human
 ```
 
 > [!TIP]
@@ -437,6 +470,7 @@ Goal: few, expensive-to-change decisions, written with reasons.
 > **Gate 3 (Human)**
 >
 > - architecture and ADRs approved;
+> - every `must` requirement has a design;
 > - module boundaries named;
 > - risks have owners.
 
@@ -489,6 +523,7 @@ Each task states its goal, files, requirement IDs, first test and done check.
 > **Gate 4 (Human)**
 >
 > - plan approved;
+> - every `must` requirement is in a task;
 > - no coding before this gate.
 
 **Example prompts**
@@ -523,20 +558,28 @@ Check the plan: every must REQ appears in a task, no task exceeds one commit, no
 
 ### Phase 5: Implementation (AI primary)
 
-The diagram shows the loop for one task.
+The diagram shows the loop for the tasks of one change.
 
 ```mermaid
 flowchart TB
-  A[Start task in fresh context] --> B[CodeGraph: callers and blast radius]
-  B --> C[Write failing test]
-  C --> D[Implement smallest change]
-  D --> E[Hook lints each edit]
-  E -- findings --> D
-  E -- clean --> F[Run relevant tests]
-  F -- fail --> D
-  F -- pass --> G[Task review: superpowers:requesting-code-review]
-  G -- blocking findings --> D
-  G -- no blockers --> H[Human reads diff, approves push]
+  S[Claude: create features/name branch and worktree] --> B[Claude: state callers and blast radius]
+  B --> Q{Stop-and-ask trigger?}
+  Q -- yes --> H1[Human: decide]
+  H1 --> C
+  Q -- no --> C[Claude: write failing test]
+  C --> D[Claude: smallest change and docs]
+  D --> E{Hook and tests clean?}
+  E -- no --> D
+  E -- yes --> CM[Claude: commit]
+  CM --> G{Task review has blocking findings?}
+  G -- yes --> D
+  G -- no --> N{More tasks?}
+  N -- yes --> B
+  N -- no --> H{Human reads diff and approves push?}
+  H -- changes --> D
+  H -- yes --> RR{Verification and rules-reviewer pass?}
+  RR -- no --> D
+  RR -- yes --> P[Claude: push and open PR]
 ```
 
 | Step | Level | Tool |
@@ -606,11 +649,16 @@ Tests move from units to human exploration, and a failure returns to Phase 5.
 flowchart TB
   U[Unit tests written in Phase 5] --> I[Integration and end-to-end tests from acceptance checks]
   I --> CI[CI: full suite, static analysis, security scan]
-  CI -- red --> T[Subagent triage: failing test, cause, file:line]
-  T --> FIX[Fix in Phase 5]
-  CI -- green --> M[Traceability check: every must REQ has a test]
-  M --> X[Human: exploratory, hardware, UX, performance]
-  X --> G6[Gate 6]
+  CI -- red --> T[Claude: subagent triage of failing test, cause, file and line]
+  T --> FIX[Claude: fix as in Phase 5]
+  FIX --> CI
+  CI -- green --> M{Every must REQ has a test?}
+  M -- no --> W[Claude: write the missing test]
+  W --> CI
+  M -- yes --> X[Human: exploratory, hardware, UX, performance]
+  X --> D{Defects?}
+  D -- yes --> FIX
+  D -- no --> G6[Human: pass Gate 6]
 ```
 
 > [!IMPORTANT]
@@ -659,13 +707,15 @@ Review runs in layers, from the cheapest to the most costly.
 
 ```mermaid
 flowchart TB
-  L1[1 Lint hook: style, types, strict mode] --> L2["2 Task review (superpowers:requesting-code-review) after each task: over-engineering, dead code, doc rules, stale docs"]
-  L2 --> L3[3 /code-review once per PR: logic bugs, edge cases]
+  L1[1 Lint hook: style, types, strict mode] --> L2["2 Task review after each task: over-engineering, dead code, doc rules, stale docs"]
+  L2 --> PR[Claude: push and open PR when the human asks]
+  PR --> L3[3 /code-review once per PR: logic bugs, edge cases]
   L3 --> L4[4 Human review: intent, architecture fit, requirement match]
-  L4 --> D{Findings?}
-  D -- yes --> FIX[Verify each in code, fix or decline with reason]
-  FIX --> L2
-  D -- no --> MG[Merge, merger owns the change]
+  L4 --> D{Open findings?}
+  D -- yes --> FIX[Claude: verify each, then fix, decline with a reason, or file an issue]
+  FIX --> RV[Claude: test and review any fix, then push when asked]
+  RV --> L4
+  D -- no --> MG[Human: merge on GitHub and own the change]
 ```
 
 > [!TIP]
@@ -677,15 +727,23 @@ Use `ponytail-review` only on code you suspect is bloated. Handle feedback with 
 
 Periodic, per milestone: `ponytail-audit` for the whole repo and `ponytail-debt` to list `shortcut:` items. The human decides which debt to pay.
 
+At the end of each milestone, resolve its open issues, or move or close them with a reason (`.claude/rules/backlog.md`).
+
 > [!IMPORTANT]
 > **Gate 7 (Human)**
 >
-> - findings fixed or declined with a reason;
+> - findings fixed, declined with a reason, or filed as GitHub Issues;
 > - the merger accepts accountability.
 
 **Example prompts**
 
 *Initial*
+
+```text
+Push the branch and open a pull request. Run the gates in `git.md` first.
+```
+
+Skip this prompt if the pull request is already open. Then run the review:
 
 ```text
 /code-review medium
@@ -721,13 +779,17 @@ A release moves from a merged pull request to production, with human approval be
 
 ```mermaid
 flowchart TB
-  F[Open a pull request and merge it on GitHub] --> B[CI build and package from clean checkout]
-  B --> N[AI drafts release notes and runbook]
-  N --> V[Human verifies against real behavior]
-  V --> S[Staging deploy and smoke test]
-  S --> R[Human writes rollback plan]
-  R --> P[Human approves, CI deploys to production]
-  P --> PR[Post-release review: update rules, AGENTS.md, ADRs]
+  F[Merged pull request from Phase 7] --> B[CI: build and package from clean checkout]
+  B --> N[Claude: draft release notes and runbook]
+  N --> W[Human: write rollback plan]
+  W --> S[CI: staging deploy and smoke test]
+  S --> V{Human: behavior verified?}
+  V -- no --> FIX[Return to Phase 5]
+  V -- yes --> P[Human approves, CI deploys to production]
+  P --> H{Healthy?}
+  H -- no --> RB[Human: roll back]
+  RB --> FIX
+  H -- yes --> PM[Claude proposes rule and doc updates, human approves]
 ```
 
 > [!IMPORTANT]
@@ -760,7 +822,7 @@ Write the rollback steps as numbered commands with the expected result of each. 
 *Final*
 
 ```text
-Use `superpowers:finishing-a-development-branch` and choose the pull request option. Then propose updates to rules, AGENTS.md, and ADRs from what we learned. Propose only; do not apply.
+Propose updates to rules, AGENTS.md, and ADRs from what we learned. Propose only; do not apply.
 ```
 
 ## Traceability: Requirement, Design, Implementation, Test
@@ -777,10 +839,11 @@ flowchart TB
   R --> D[ADR-0003 and architecture component: Satisfies REQ-012]
   D --> T[Plan task T3: Implements REQ-012, ADR-0003]
   T --> C[Code tagged Satisfies: REQ-012]
-  R --> TS[Test tagged Verifies: REQ-012]
+  R --> TS[Test TC-007 tagged Verifies: REQ-012]
   C --- TS
   T --> CM[Commit footer: Refs REQ-012]
-  TS --> M[docs/traceability.md matrix]
+  C --> M[docs/traceability.md matrix]
+  TS --> M
   CM --> M
   M --> RN[Release notes cite REQ IDs]
 ```
@@ -814,7 +877,7 @@ This sequence shows who maintains and checks each link.
 ```mermaid
 sequenceDiagram
   actor H as Human
-  participant A as AI
+  participant A as Claude
   participant CI as CI
 
   Note over H,CI: Phase 2 Requirements
@@ -830,6 +893,7 @@ sequenceDiagram
   A->>A: task review request asks to flag a diff with no REQ link
   Note over H,CI: Phase 6 Testing
   CI->>CI: fail if a must REQ has no test or a test cites an unknown REQ
+  CI-->>A: failures to fix, if any
   H->>H: gate: matrix has no gaps
   Note over H,CI: Change request
   A->>A: CodeGraph impact from changed symbols, list affected REQ, tests, ADRs
@@ -905,12 +969,12 @@ flowchart TB
   K -- no --> X[Do not write it]
   K -- yes --> A{Must happen every time, with no exceptions?}
   A -- yes --> HK[Hook in settings.json]
-  A -- no --> B{Needed in every session?}
-  B -- yes --> C{Private to this machine?}
+  A -- no --> C{Private to this machine?}
   C -- yes --> LOC[CLAUDE.local.md]
   C -- no --> D{Only for some file types?}
   D -- yes --> RU[Rule with paths front matter]
-  D -- no --> CM[AGENTS.md, a few lines]
+  D -- no --> B{Needed in every session?}
+  B -- yes --> CM[AGENTS.md, a few lines]
   B -- no --> E{A procedure used sometimes?}
   E -- yes --> SK[Skill]
   E -- no --> F{Noisy job with a short answer?}
@@ -1050,16 +1114,22 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 
 ### How the rules interact with the workflow
 
-A change is committed only after the hook, the tests and the review.
+A change is committed after the hook and tests pass. It is pushed after all gates pass and the human asks.
 
 ```mermaid
 flowchart TB
   E[Claude edits file] --> H[Hook runs linter]
   H -- exit 2 --> E
-  H -- clean --> T[Tests]
-  T --> Q[Task review against design, code-docs, docs rules]
+  H -- clean --> T[Tests and docs update]
+  T -- fail --> E
+  T -- pass --> C[Commit]
+  C --> Q[Task review against design, code-docs, docs rules]
   Q -- blocking findings --> E
-  Q -- no blockers --> C[git.md allows push]
+  Q -- no blockers --> V[Verification]
+  V -- fail --> E
+  V -- pass --> R[rules-reviewer]
+  R -- FAIL --> E
+  R -- PASS --> P[Push when the human asks]
 ```
 
 ### What to adjust per project
