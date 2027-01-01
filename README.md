@@ -372,14 +372,26 @@ docs/
 
 | Step | Level | Detail |
 |------|-------|--------|
-| Copy `.claude/`, `AGENTS.md`, `CLAUDE.md` and `.markdownlint.json` into your repo, without overwriting existing files | Human-required | `cp -rn .claude AGENTS.md CLAUDE.md .markdownlint.json <repo>/` |
-| Merge the settings by hand if `.claude/settings.json` or `CLAUDE.md` already exist | Human-required | Run the copy from a clone of this repository; `cp -n` skips existing files |
+| Deploy the bundle into your repo | Human-required | `scripts/deploy.sh <repo>`, explained below |
+| Merge by hand the files the script reports as kept | Human-required | Usually `.claude/settings.json` or `CLAUDE.md` |
 | Create the backlog labels | Human-required | `gh label create debt` and `gh label create blocked` |
 | **Adapt the rules to your project** | Human-required | Delete unused language rules, as [Coding rules bundle](#coding-rules-bundle) explains |
 | Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check |
 | Fill in `AGENTS.md` and write `CLAUDE.local.md` | Shared | See [AGENTS.md skeleton](#agentsmd-skeleton) |
 | Run `codegraph init` after the first skeleton commit | Human-required | Re-sync as code grows |
 | Configure CI for full build, tests, linters | Human-required | The hook is fast feedback; CI is the real gate |
+
+Run the script from a clone of this repository:
+
+```bash
+scripts/deploy.sh <repo>          # copy the bundle
+scripts/deploy.sh --draft <repo>  # also draft AGENTS.md with claude
+```
+
+- The script copies `.claude/`, `CLAUDE.md`, `AGENTS.md` and `.markdownlint.json`. It never overwrites an existing file.
+- `--draft` needs a signed-in `claude`. It applies only when the project has no `AGENTS.md` yet.
+- The draft sends the files that `claude` reads to the model and costs tokens. Check every line before you commit it.
+- If the draft fails, the template stays in place.
 
 > [!IMPORTANT]
 > **Gate 0 (Human)**
