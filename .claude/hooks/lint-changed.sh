@@ -10,7 +10,8 @@
 #   Not responsible for: full builds, tests, or tsc (leave those to CI).
 # Dependencies: jq or python3 (parse hook JSON). Optional linters: ruff, mypy,
 #   clang-tidy, cargo clippy, project-local eslint, php, project-local
-#   phpstan, ruby, rubocop, shellcheck, yamllint, markdownlint-cli2.
+#   phpstan, ruby, project or configured rubocop, shellcheck, yamllint,
+#   markdownlint-cli2.
 # Constraints:
 #   - Reads hook JSON on stdin. Exit 0 = pass; exit 2 = stderr goes to Claude.
 #   - Must finish within the hook timeout; Rust lints the whole crate.
@@ -74,6 +75,49 @@ find_cargo_manifest() {
 }
 
 #######################################
+# Runs PHPStan on one file. A file the project excludes is not a finding.
+# Globals:   PHPSTAN_BIN
+# Arguments: $1 - path of a PHP file.
+# Outputs:   Findings on stdout.
+# Returns:   0 when clean or excluded, 1 on findings.
+#######################################
+lint_phpstan() {
+  local output
+  # PHP's default 128M is too small for PHPStan on larger projects.
+  output="$("${PHPSTAN_BIN}" analyse --no-progress --error-format=raw \
+    --memory-limit=1G "$1" 2>&1)" && return 0
+  [[ "${output}" == *"No files found to analyse"* ]] && return 0
+  printf '%s\n' "${output}"
+  return 1
+}
+
+#######################################
+# Runs the project's RuboCop on one file. A global one runs only when the
+# project has a config, so other projects do not get its default style.
+# Globals:   None
+# Arguments: $1 - path of a Ruby file.
+# Outputs:   Findings on stdout/stderr.
+# Returns:   0 when clean or skipped, 1 on findings.
+#######################################
+lint_rubocop() {
+  local -a cmd
+  if [[ -x bin/rubocop ]]; then
+    cmd=(bin/rubocop)
+  # Two spaces mark a direct dependency; "standard" pulls RuboCop in indirectly.
+  elif has bundle && grep -qsE '^  rubocop([ !]|$)' Gemfile.lock; then
+    cmd=(bundle exec rubocop)
+  elif has rubocop && [[ -f .rubocop.yml ]]; then
+    cmd=(rubocop)
+  else
+    return 0
+  fi
+  # A version-manager shim or an uninstalled bundle cannot run: skip.
+  "${cmd[@]}" --version >/dev/null 2>&1 || return 0
+  # --force-exclusion keeps the project's excluded files excluded.
+  "${cmd[@]}" --force-exclusion "$1" || return 1
+}
+
+#######################################
 # Runs every applicable linter on one file. Keeps going after a failure so
 # Claude sees all findings in one round.
 # Globals:   CPP_BUILD_DIR, ESLINT_BIN, PHPSTAN_BIN
@@ -108,14 +152,11 @@ lint_file() {
       ;;
     *.php)
       if has php; then php -l "${file}" || status=1; fi
-      if [[ -x "${PHPSTAN_BIN}" ]]; then
-        "${PHPSTAN_BIN}" analyse --no-progress --error-format=raw "${file}" || status=1
-      fi
+      if has php && [[ -x "${PHPSTAN_BIN}" ]]; then lint_phpstan "${file}" || status=1; fi
       ;;
     *.rb | *.rake | *.gemspec)
       if has ruby; then ruby -c "${file}" || status=1; fi
-      # --force-exclusion keeps the project's excluded files excluded.
-      if has rubocop; then rubocop --force-exclusion "${file}" || status=1; fi
+      lint_rubocop "${file}" || status=1
       ;;
     *.sh | *.bash)
       if has shellcheck; then shellcheck "${file}" || status=1; fi

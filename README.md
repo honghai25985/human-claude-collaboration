@@ -1154,8 +1154,10 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 - Claude commits complete work at the end of each turn without being asked.
 - Claude pushes only when asked, and never uses `--no-verify`.
 - The hook sends findings back to Claude. It skips linters that are not installed.
-- The hook runs `ruff`, `mypy --strict`, `clang-tidy`, `cargo clippy`, `php -l` or `ruby -c` for code.
-- It runs project `phpstan`, `rubocop`, project `eslint`, `shellcheck`, `yamllint --strict` or `markdownlint-cli2` for other files.
+- The hook runs `ruff`, `mypy --strict`, `clang-tidy`, `cargo clippy`, `php -l`, project `phpstan`, `ruby -c`, `rubocop` or project `eslint` for code.
+- It runs `shellcheck`, `yamllint --strict` or `markdownlint-cli2` for other files.
+- `rubocop` is the project's own (`bin/rubocop` or Bundler), or a global one when the project has a `.rubocop.yml`.
+- `phpstan` takes its level from the project, so set `level: max` in `phpstan.neon`.
 
 > [!NOTE]
 > Why this matters for cost: every session pays for the always-loaded rules.
