@@ -134,6 +134,32 @@ class CheckDocsTest(unittest.TestCase):
             )
         self.assertIn("é.md:1: missing file: gone.md", done.stdout)
 
+    def test_root_link_from_subfolder_passes(self) -> None:
+        """Test case: TC-010. Verifies: docs.md "Document review"."""
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            Path(folder, "root.md").write_text("# R\n", encoding="utf-8")
+            Path(folder, "sub").mkdir()
+            Path(folder, "sub", "s.md").write_text("[x](/root.md)\n", encoding="utf-8")
+            done = subprocess.run(
+                [sys.executable, str(SCRIPT), "s.md"],
+                cwd=Path(folder, "sub"),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotIn("missing file", done.stdout)
+
+    def test_encoded_anchor_passes(self) -> None:
+        """Test case: TC-011. Verifies: docs.md "Document review"."""
+        done = run({"a.md": "## Café\n\n[x](#caf%C3%A9)\n"})
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_unclosed_diagram_is_rendered(self) -> None:
+        """Test case: TC-012. Verifies: docs.md "Document review"."""
+        done = run({"a.md": "```mermaid\nnope\n"}, "exit 1")
+        self.assertIn("a.md:1: diagram does not render", done.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

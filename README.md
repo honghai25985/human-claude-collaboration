@@ -77,6 +77,7 @@ In practice:
 | CodeGraph | Symbol and call-path index; `codegraph_explore` tool over the Model Context Protocol (MCP) | <https://github.com/colbymchenry/codegraph> |
 | RTK | CLI proxy that shrinks command output before Claude reads it; works through a hook | <https://github.com/rtk-ai/rtk> |
 | Caveman plugin (optional) | Terse reply style to save output tokens | <https://github.com/JuliusBrussee/caveman> |
+| `markdownlint-cli2` and `mmdc` | Lint and diagram checks in `check_docs.py` | <https://github.com/DavidAnson/markdownlint-cli2> and <https://github.com/mermaid-js/mermaid-cli> |
 | Rules bundle | `.claude/rules`, agents, lint hook, `settings.json` | This repository (see [Coding rules bundle](#coding-rules-bundle)) |
 
 > [!TIP]
@@ -92,6 +93,7 @@ In practice:
 
 - You work in a git repository on GitHub, and the GitHub CLI (`gh`) is signed in.
 - The lint hook has `bash` and either `jq` or `python3`.
+- `check_docs.py` needs `python3`.
 
 ### Tool roles
 
@@ -374,7 +376,7 @@ docs/
 | Merge the settings by hand if `.claude/settings.json` or `CLAUDE.md` already exist | Human-required | Run the copy from a clone of this repository; `cp -n` skips existing files |
 | Create the backlog labels | Human-required | `gh label create debt` and `gh label create blocked` |
 | **Adapt the rules to your project** | Human-required | Delete unused language rules, as [Coding rules bundle](#coding-rules-bundle) explains |
-| Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check. `check_docs.py` also uses `markdownlint-cli2` and `mmdc` |
+| Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check |
 | Fill in `AGENTS.md` and write `CLAUDE.local.md` | Shared | See [AGENTS.md skeleton](#agentsmd-skeleton) |
 | Run `codegraph init` after the first skeleton commit | Human-required | Re-sync as code grows |
 | Configure CI for full build, tests, linters | Human-required | The hook is fast feedback; CI is the real gate |
@@ -627,7 +629,8 @@ For large plans, use `superpowers:subagent-driven-development`: a builder subage
 >
 > - hook clean;
 > - tests pass;
-> - no blocking review findings, human read the diff.
+> - no blocking review findings, human read the diff;
+> - before the push, every gate in `.claude/rules/git.md` passes.
 
 **Example prompts**
 
@@ -1170,7 +1173,7 @@ flowchart TB
 | Thresholds in `design.md` | Raise or lower the 40-line, 3-nesting, 4-parameter, complexity-10 defaults to your lint config |
 | Commit format in `git.md` | Replace Conventional Commits with your Jira key format or commit skill; the bundle allows this |
 | Strictness in language files | Align with your CI, and propose changes instead of loosening settings |
-| `docs.md` | Keep for customer-facing docs; plans, ADRs and the vision document are already exempt |
+| `docs.md` | Keep for customer-facing docs; plans, ADRs and the vision document are exempt from the writing rules, not from the checks. If you remove it, remove gate 5 in `git.md` too |
 | Hook | Add linters for your stack; set `CLAUDE_LINT_CPP_BUILD_DIR` if your build directory is not `build` |
 | `settings.json` | Add a default `model` that matches your plan |
 
@@ -1252,6 +1255,7 @@ To save tokens, set the main session to Sonnet in `settings.json`, the Standard 
 | `Plan` | Candidate architectures | High | Under 400 words each |
 | Builder (`general-purpose` with a task brief) | Implement one plan task | Standard | Receipt: files, tests, notes |
 | Task reviewer (Superpowers, via `requesting-code-review`) | Check a task against the spec and `.claude/rules` | Standard | Short list of findings |
+| Document reviewers (accuracy, new-reader walkthrough) | Check a changed guide before a push | Standard | Findings, blocking ones marked |
 | Requirements challenger | Find gaps in requirements | High | At most 10 findings |
 | `rules-reviewer` (`.claude/agents/`) | Check the diff against the rules before a push | Session model | PASS or FAIL with violations |
 

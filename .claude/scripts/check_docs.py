@@ -24,9 +24,10 @@ from urllib.parse import unquote
 FENCE: Final = re.compile(
     r"^\s*(?:(?:[-*+]|\d+\.)\s+)?(`{3,}(?=[^`]*$)|~{3,})\s*([\w-]*)"
 )
-# shortcut: inline links only, add reference-style links when a document uses them
+# shortcut(#7): inline links only, add reference-style links when a document uses them
 LINK: Final = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 CODE_SPAN: Final = re.compile(r"`[^`]*`")
+# Per tool run: a headless browser can take tens of seconds to start.
 TOOL_TIMEOUT_S: Final = 120
 
 
@@ -56,11 +57,16 @@ def split(text: str) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
             fence = ""
         else:
             body.append(line)
+    if fence and language == "mermaid":  # an unclosed block runs to the end
+        mermaid.append((start, "\n".join(body)))
     return prose, mermaid
 
 
 def anchors(path: Path) -> set[str]:
     """Return the GitHub anchors of a Markdown file's headings.
+
+    Follows "Section links" in GitHub's "Basic writing and formatting syntax"
+    documentation; not verified against GitHub's renderer.
 
     Args:
         path: Existing Markdown file.
@@ -81,6 +87,17 @@ def anchors(path: Path) -> set[str]:
     return found
 
 
+def repository_root() -> Path:
+    """Return the top folder of the git repository, or the current folder outside one.
+
+    Returns:
+        Folder that a link with a leading slash starts from.
+    """
+    command = ["git", "rev-parse", "--show-toplevel"]
+    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    return Path(done.stdout.rstrip("\n")) if done.returncode == 0 else Path()
+
+
 def link_problems(path: Path) -> Iterator[str]:
     """Yield one message for each relative link that leads nowhere.
 
@@ -96,12 +113,15 @@ def link_problems(path: Path) -> Iterator[str]:
                 continue  # external link: not checked
             name, _, anchor = target.partition("#")
             file = unquote(name.partition("?")[0])
-            # A leading slash means the repository root, which is the current folder.
-            base = Path() if file.startswith("/") else path.parent
+            base = repository_root() if file.startswith("/") else path.parent
             other = base / file.lstrip("/") if file else path
             if not other.exists():
                 yield f"{path}:{number}: missing file: {name}"
-            elif anchor and other.suffix == ".md" and anchor not in anchors(other):
+            elif (
+                anchor
+                and other.suffix == ".md"
+                and unquote(anchor) not in anchors(other)
+            ):
                 yield f"{path}:{number}: missing anchor: {target}"
 
 
@@ -113,11 +133,16 @@ def tool_output(command: list[str]) -> str:
 
     Returns:
         Its combined output if it failed, else an empty string.
+
+    Raises:
+        subprocess.TimeoutExpired: The tool ran longer than `TOOL_TIMEOUT_S`.
     """
     done = subprocess.run(
         command, capture_output=True, text=True, check=False, timeout=TOOL_TIMEOUT_S
     )
-    return (done.stdout + done.stderr).strip() if done.returncode else ""
+    if not done.returncode:
+        return ""
+    return (done.stdout + done.stderr).strip() or f"exit status {done.returncode}"
 
 
 def mermaid_problems(path: Path, renderer: str) -> Iterator[str]:
@@ -154,17 +179,6 @@ def markdown_files() -> list[Path]:
     return [Path(name) for name in done.stdout.split("\0") if Path(name).is_file()]
 
 
-def enter_repository_root() -> None:
-    """Change to the top folder of the git repository.
-
-    Raises:
-        subprocess.CalledProcessError: The folder is not a git repository.
-    """
-    command = ["git", "rev-parse", "--show-toplevel"]
-    done = subprocess.run(command, capture_output=True, text=True, check=True)
-    os.chdir(done.stdout.rstrip("\n"))
-
-
 def main(names: list[str]) -> int:
     """Check the named files, or all of them, and print the result.
 
@@ -175,7 +189,7 @@ def main(names: list[str]) -> int:
         Process exit status.
     """
     if not names:
-        enter_repository_root()
+        os.chdir(repository_root())
     wanted = [Path(name) for name in names] or markdown_files()
     files = [path for path in wanted if path.is_file()]
     problems = [f"{path}: no such file" for path in wanted if path not in files]
@@ -187,10 +201,10 @@ def main(names: list[str]) -> int:
     else:
         print("SKIPPED diagrams: mmdc is not installed")
     linter = shutil.which("markdownlint-cli2")
-    if linter:
+    if linter and files:
         error = tool_output([linter, *map(str, files)])
         problems += [error] if error else []
-    else:
+    elif not linter:
         print("SKIPPED lint: markdownlint-cli2 is not installed")
     for problem in problems:
         print(problem)
