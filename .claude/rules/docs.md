@@ -46,7 +46,7 @@ Limits apply to prose, not to code blocks. Split the text; do not compress it in
   4. `## Assumptions`: the environment the examples need (OS, versions, hardware, configuration).
   5. Body sections chosen for the task.
   6. `## Related documents`, when useful.
-- Prerequisites and Assumptions are always present, as sections or subsections; write "None." when there are none.
+- Prerequisites and Assumptions may be sections or subsections. Omit either one when it has no content.
 - Body: only useful sections; no empty or generic ones; no skipped heading levels.
 - Procedures: step-specific prerequisites, numbered steps, where each runs, expected result, verification, recovery. Warnings go before the risky step.
 - Design: responsibilities, boundaries, recommended approach, trade-offs, decision criteria.
