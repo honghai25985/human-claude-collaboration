@@ -1,5 +1,5 @@
 ---
-paths: **/*.{py,pyi}
+paths: "**/*.{py,pyi}"
 ---
 # Python
 - Module docstring as the file header; Google-style docstrings (`Args:`, `Returns:`, `Raises:`).

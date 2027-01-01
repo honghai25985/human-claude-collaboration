@@ -29,6 +29,7 @@ readonly ESLINT_BIN="node_modules/.bin/eslint"
 # Globals:   None
 # Arguments: None (reads JSON on stdin)
 # Outputs:   File path on stdout; empty when the tool has no file path.
+# Returns:   Non-zero when the input is not valid JSON.
 #######################################
 read_file_path() {
   if has jq; then
@@ -41,7 +42,9 @@ print(json.load(sys.stdin).get("tool_input", {}).get("file_path", ""))'
 
 #######################################
 # Reports whether a command is on PATH.
+# Globals:   None
 # Arguments: $1 - command name.
+# Outputs:   None
 # Returns:   0 if found, 1 otherwise.
 #######################################
 has() {
@@ -49,8 +52,29 @@ has() {
 }
 
 #######################################
+# Finds the Cargo.toml of the crate that holds a file.
+# Globals:   None
+# Arguments: $1 - path of a Rust file.
+# Outputs:   Manifest path on stdout.
+# Returns:   0 if found, 1 otherwise.
+#######################################
+find_cargo_manifest() {
+  local dir
+  dir="$(cd "$(dirname "$1")" && pwd)"
+  while [[ "${dir}" != / ]]; do
+    if [[ -f "${dir}/Cargo.toml" ]]; then
+      printf '%s\n' "${dir}/Cargo.toml"
+      return 0
+    fi
+    dir="$(dirname "${dir}")"
+  done
+  return 1
+}
+
+#######################################
 # Runs every applicable linter on one file. Keeps going after a failure so
 # Claude sees all findings in one round.
+# Globals:   CPP_BUILD_DIR, ESLINT_BIN
 # Arguments: $1 - path of the edited file.
 # Outputs:   Linter diagnostics on stdout/stderr.
 # Returns:   0 when clean or skipped, 1 when any linter reported findings.
@@ -72,7 +96,10 @@ lint_file() {
       ;;
     *.rs)
       # Clippy cannot lint a single file; it checks the enclosing crate.
-      if has cargo; then cargo clippy --quiet --all-targets -- -D warnings || status=1; fi
+      local manifest
+      if has cargo && manifest="$(find_cargo_manifest "${file}")"; then
+        cargo clippy --quiet --manifest-path "${manifest}" --all-targets -- -D warnings || status=1
+      fi
       ;;
     *.js | *.mjs | *.cjs | *.jsx | *.ts | *.tsx | *.mts | *.cts)
       if [[ -x "${ESLINT_BIN}" ]]; then "${ESLINT_BIN}" --max-warnings=0 "${file}" || status=1; fi
@@ -95,6 +122,7 @@ lint_file() {
 # Entry point.
 # Globals:   CLAUDE_PROJECT_DIR (set by Claude Code)
 # Arguments: None
+# Outputs:   Findings on stderr.
 # Returns:   0 on pass/skip; EXIT_FEEDBACK with findings on stderr.
 #######################################
 main() {

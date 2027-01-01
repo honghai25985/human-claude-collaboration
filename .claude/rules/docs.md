@@ -1,9 +1,9 @@
 ---
-paths: **/*.md
+paths: "**/*.md"
 ---
 # Technical documentation (Markdown)
 
-Applies to guides and docs you create or revise. Skip for agent instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/`), specs and plans in `docs/superpowers/`, changelogs and generated files.
+Applies to guides and docs you create or revise. Skip for agent instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/`), specs and plans in `docs/superpowers/` and `docs/plans/`, ADRs, the vision document, changelogs and generated files.
 
 ## Audience
 - Readers: customers, managers, junior engineers; often English as a second language; no prior project knowledge.
@@ -27,7 +27,7 @@ Applies to guides and docs you create or revise. Skip for agent instructions (`A
 - Expand acronyms and explain key terms at first use. One name per concept.
 - Explicit behavior over jargon ("during initialization", not "eagerly").
 - **must** = required, **should** = recommended, **may** = permitted, **can** = capability.
-- Never mention AI, prompts, or the authoring process.
+- Never mention the authoring process. Mention AI and prompts only when they are the subject.
 
 ## Readability
 Limits apply to prose, not to code blocks. Split the text; do not compress it into fragments.
@@ -39,14 +39,14 @@ Limits apply to prose, not to code blocks. Split the text; do not compress it in
 - Table cell: a phrase or one short sentence. Move explanations below the table.
 
 ## Structure
-- Section order:
+- Section order, unless the project owner sets another:
   1. `#` title and short overview (purpose, audience, outcome).
   2. `## Table of Contents`: every `##` heading with GitHub anchors, updated after final edits.
   3. `## Prerequisites`: access, tools, versions, and prior setup the reader needs.
   4. `## Assumptions`: the environment the examples need (OS, versions, hardware, configuration).
   5. Body sections chosen for the task.
   6. `## Related documents`, when useful.
-- Prerequisites and Assumptions are always present; write "None." when there are none.
+- Prerequisites and Assumptions are always present, as sections or subsections; write "None." when there are none.
 - Body: only useful sections; no empty or generic ones; no skipped heading levels.
 - Procedures: step-specific prerequisites, numbered steps, where each runs, expected result, verification, recovery. Warnings go before the risky step.
 - Design: responsibilities, boundaries, recommended approach, trade-offs, decision criteria.

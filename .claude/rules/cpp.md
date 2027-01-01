@@ -1,5 +1,5 @@
 ---
-paths: **/*.{c,h,cc,cpp,cxx,hpp,hh,hxx}
+paths: "**/*.{c,h,cc,cpp,cxx,hpp,hh,hxx}"
 ---
 # C and C++
 - Doxygen `@file` header and `/** */` item docs (`@param`, `@return`, ownership, thread safety).

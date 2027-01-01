@@ -1,5 +1,5 @@
 ---
-paths: **/*.{yaml,yml,toml,ini,cfg,conf,json}
+paths: "**/*.{yaml,yml,toml,ini,cfg,conf,json}"
 ---
 # Config files
 - YAML/TOML/INI: `#` header block — purpose, consumer, owner/schema, constraints.

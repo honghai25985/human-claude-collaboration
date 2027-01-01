@@ -1,5 +1,5 @@
 ---
-paths: **/*.{sh,bash,zsh}
+paths: "**/*.{sh,bash}"
 ---
 # Shell
 - Google Shell Style. Header: `#` block after the shebang.

@@ -1,5 +1,5 @@
 ---
-paths: **/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}
+paths: "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}"
 ---
 # JavaScript and TypeScript
 - `@file` header; TSDoc in TypeScript, JSDoc with types in JavaScript.
