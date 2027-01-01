@@ -103,8 +103,9 @@ lint_rubocop() {
   local -a cmd
   if [[ -x bin/rubocop ]]; then
     cmd=(bin/rubocop)
-  # Two spaces mark a direct dependency; "standard" pulls RuboCop in indirectly.
-  elif has bundle && grep -qsE '^  rubocop([ !]|$)' Gemfile.lock; then
+  # Two spaces mark a direct dependency, RuboCop or a plugin of it. "standard"
+  # pulls RuboCop in indirectly.
+  elif has bundle && grep -qsE '^  rubocop(-[a-z_-]+)?([ !]|$)' Gemfile.lock; then
     cmd=(bundle exec rubocop)
   elif has rubocop && [[ -f .rubocop.yml ]]; then
     cmd=(rubocop)

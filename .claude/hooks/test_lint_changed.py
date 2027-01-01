@@ -109,6 +109,12 @@ class LintHookTest(unittest.TestCase):
         (self.root / "Gemfile.lock").write_text("DEPENDENCIES\n  rubocop (~> 1.0)\n")
         self.assert_finding("a.rb", "bundle exec rubocop --force-exclusion")
 
+    def test_rubocop_plugin_dependency_uses_bundle(self) -> None:
+        """Test case: TC-211. A Gemfile may list only a plugin."""
+        self.fake("path/bundle", '[ "$3" = --version ] && exit 0; echo "bundle $*"; exit 1')
+        (self.root / "Gemfile.lock").write_text("DEPENDENCIES\n  rubocop-rails\n")
+        self.assert_finding("a.rb", "bundle exec rubocop")
+
     def test_indirect_rubocop_dependency_is_ignored(self) -> None:
         """Test case: TC-208. ``standard`` depends on rubocop itself."""
         self.fake("path/bundle")
