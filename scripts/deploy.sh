@@ -18,6 +18,29 @@ SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly SOURCE_DIR
 
 #######################################
+# Print the help text.
+# Outputs:
+#   Usage, options and behavior on stdout.
+#######################################
+usage() {
+  cat <<'HELP'
+Usage: deploy.sh [--draft] PROJECT_DIR
+       deploy.sh -h | --help
+
+Copy .claude/, CLAUDE.md, AGENTS.md and .markdownlint.json into PROJECT_DIR.
+Existing files are never overwritten; merge the ones reported as kept by hand.
+
+Options:
+  --draft     Let claude fill in AGENTS.md when it is missing or still the
+              template. Needs claude 2.1.248 or later. The files claude reads
+              go to the model, and the run costs tokens.
+  -h, --help  Show this help and exit.
+
+Exit status: 0 on success, 1 on a bad argument or a failed step.
+HELP
+}
+
+#######################################
 # Print a message to stderr and stop.
 # Arguments:
 #   Message.
@@ -119,7 +142,7 @@ $(<"${SOURCE_DIR}/AGENTS.md")"
 # Globals:
 #   SOURCE_DIR
 # Arguments:
-#   [--draft] PROJECT_DIR
+#   [--draft] PROJECT_DIR, or -h | --help
 # Outputs:
 #   Progress and next steps.
 # Returns:
@@ -127,11 +150,18 @@ $(<"${SOURCE_DIR}/AGENTS.md")"
 #######################################
 main() {
   local draft=0 target
-  if [[ "${1:-}" == "--draft" ]]; then
-    draft=1
+  while [[ "${1:-}" == -* ]]; do
+    case "$1" in
+      -h | --help)
+        usage
+        return 0
+        ;;
+      --draft) draft=1 ;;
+      *) die "unknown option: $1 (see deploy.sh --help)" ;;
+    esac
     shift
-  fi
-  [[ $# -eq 1 ]] || die "usage: deploy.sh [--draft] PROJECT_DIR"
+  done
+  [[ $# -eq 1 ]] || die "expected one PROJECT_DIR (see deploy.sh --help)"
   [[ -d "$1" ]] || die "not a directory: $1"
   target="$(cd -- "$1" && pwd -P)"
   [[ "${target}" != "${SOURCE_DIR}" ]] || die "the target is this repository"

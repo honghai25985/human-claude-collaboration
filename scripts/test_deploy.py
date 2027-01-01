@@ -154,6 +154,22 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(mine.read_text("utf-8"), "mine\n")
         self.assertFalse((self.target / "CLAUDE.md").is_symlink())
 
+    def test_help_explains_the_options(self) -> None:
+        """Test case: TC-112. Verifies: README "Phase 0"."""
+        for flag in ("-h", "--help"):
+            done = self.deploy(flag)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            for word in ("Usage:", "--draft", "--help", "never overwritten"):
+                self.assertIn(word, done.stdout)
+
+    def test_unknown_option_points_to_help(self) -> None:
+        """Test case: TC-113. Verifies: README "Phase 0"."""
+        done = self.deploy("--force", str(self.target))
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("unknown option: --force", done.stderr)
+        self.assertIn("--help", done.stderr)
+        self.assertFalse((self.target / "CLAUDE.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

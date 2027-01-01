@@ -386,6 +386,7 @@ Run the script from a clone of this repository:
 ```bash
 scripts/deploy.sh <repo>          # copy the bundle
 scripts/deploy.sh --draft <repo>  # also draft AGENTS.md with claude
+scripts/deploy.sh --help          # show the options
 ```
 
 - The script copies `.claude/`, `CLAUDE.md`, `AGENTS.md` and `.markdownlint.json`. It never overwrites an existing file.
