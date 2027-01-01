@@ -17,6 +17,7 @@ Push only when the tip of the branch passes all of them.
 2. `superpowers:verification-before-completion`: relevant tests ran and their output shows success.
 3. Code review (`superpowers:requesting-code-review`): no Critical or Important issues remain.
 4. `rules-reviewer` subagent returns PASS.
+5. A change to Markdown files passes the document review in `docs.md`.
 
 Without superpowers, replace gates 2–3 with running the relevant tests and `/code-review`.
 

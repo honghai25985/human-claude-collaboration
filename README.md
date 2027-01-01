@@ -373,7 +373,7 @@ docs/
 | Merge the settings by hand if `.claude/settings.json` or `CLAUDE.md` already exist | Human-required | Run the copy from a clone of this repository; `cp -n` skips existing files |
 | Create the backlog labels | Human-required | `gh label create debt` and `gh label create blocked` |
 | **Adapt the rules to your project** | Human-required | Delete unused language rules, as [Coding rules bundle](#coding-rules-bundle) explains |
-| Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check |
+| Install linters the hook uses | Human-required | The hook skips missing linters silently; a missing linter means no check. `check_docs.py` also uses `markdownlint-cli2` and `mmdc` |
 | Fill in `AGENTS.md` and write `CLAUDE.local.md` | Shared | See [AGENTS.md skeleton](#agentsmd-skeleton) |
 | Run `codegraph init` after the first skeleton commit | Human-required | Re-sync as code grows |
 | Configure CI for full build, tests, linters | Human-required | The hook is fast feedback; CI is the real gate |
@@ -1119,6 +1119,7 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 | `hooks/lint-changed.sh` | After every file edit | Runs the linter for the file type |
 | `settings.json` | Always | Registers the hook, turns off Claude attribution in commits and pull requests, and enables the Superpowers, code review and Ponytail plugins |
 | `.markdownlint.json` (repository root) | Markdown lint | Turns off the line-length and inline-HTML checks |
+| `scripts/check_docs.py` | Before a push that changes Markdown | Checks relative links, anchors, Mermaid diagrams and lint |
 | `agents/rules-reviewer.md` | Before each push | Checks the diff against the rules and returns PASS or FAIL |
 | `rules/architecture.md`, `testing.md`, `licenses.md`, `backlog.md` | Every session | Layering and untrusted data; tests and traceability; sources and licenses; GitHub Issues as the backlog |
 
@@ -1126,6 +1127,7 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 
 - `code-docs.md` asks for file headers, item documentation, comments that explain why, and named constants.
 - `git.md` asks for one branch per change and gates before a push.
+- A change to Markdown files also passes the document review in `docs.md`, including `check_docs.py`.
 - Claude commits complete work at the end of each turn without being asked.
 - Claude pushes only when asked, and never uses `--no-verify`.
 - The hook sends findings back to Claude. It skips linters that are not installed.
