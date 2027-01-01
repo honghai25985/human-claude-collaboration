@@ -12,6 +12,7 @@
 #   clang-tidy, cargo clippy, project-local eslint, php, project-local
 #   phpstan, ruby, project or configured rubocop, shellcheck, yamllint,
 #   markdownlint-cli2.
+# Satisfies: README "Contents"
 # Constraints:
 #   - Reads hook JSON on stdin. Exit 0 = pass; exit 2 = stderr goes to Claude.
 #   - Must finish within the hook timeout; Rust lints the whole crate.
@@ -83,7 +84,8 @@ find_cargo_manifest() {
 #######################################
 lint_phpstan() {
   local output
-  # PHP's default 128M is too small for PHPStan on larger projects.
+  # PHP's default memory_limit, 128M, can be too small for PHPStan.
+  # Source: https://www.php.net/manual/en/ini.core.php#ini.memory-limit
   output="$("${PHPSTAN_BIN}" analyse --no-progress --error-format=raw \
     --memory-limit=1G "$1" 2>&1)" && return 0
   [[ "${output}" == *"No files found to analyse"* ]] && return 0
