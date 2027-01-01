@@ -10,8 +10,8 @@
 #
 # Satisfies: README "Phase 0".
 # Existing files are never overwritten, except an untouched AGENTS.md template
-# under --draft. A deleted bundle file comes back on the next run. Only files tracked by git in this
-# repository are copied, so local settings stay behind.
+# under --draft. A deleted bundle file comes back on the next run. Only files
+# tracked by git in this repository are copied, so local settings stay behind.
 
 set -euo pipefail
 # A user's CDPATH would send a relative `cd` to another folder.
@@ -31,7 +31,7 @@ Usage: deploy.sh [--draft] PROJECT_DIR
        deploy.sh -h | --help
 
 Copy .claude/, CLAUDE.md, AGENTS.md and .markdownlint.json into PROJECT_DIR.
-Existing files are never overwritten; merge the ones reported as kept by hand.
+Files with your content are never overwritten; merge the kept files by hand.
 Running it again restores bundle files you deleted.
 
 Options:
@@ -92,7 +92,8 @@ refuse_linked_folders() {
 #######################################
 copy_bundle() {
   local target="$1" files file tmp
-  files="$(git -C "${SOURCE_DIR}" ls-files .claude CLAUDE.md AGENTS.md .markdownlint.json)"
+  files="$(git -C "${SOURCE_DIR}" ls-files \
+    .claude CLAUDE.md AGENTS.md .markdownlint.json)"
   [[ -n "${files}" ]] || die "git tracks no bundle files in ${SOURCE_DIR}"
   refuse_linked_folders "${target}" "${files}"
   while IFS= read -r file; do
@@ -101,7 +102,7 @@ copy_bundle() {
       continue
     fi
     mkdir -p "$(dirname "${target}/${file}")"
-    # Rename after copying, so an interrupted run leaves no partial file to keep.
+    # Rename after copying, so an interrupted run leaves no partial file.
     # mktemp creates a new file, so no existing file or link is written to.
     tmp="$(mktemp "${target}/${file}.XXXXXX")"
     cp -p "${SOURCE_DIR}/${file}" "${tmp}"
@@ -127,15 +128,18 @@ copy_bundle() {
 #######################################
 draft_agents() {
   local target="$1" draft prompt
-  command -v claude >/dev/null || die "claude is not installed; AGENTS.md is the template"
+  command -v claude >/dev/null ||
+    die "claude is not installed; AGENTS.md is the template"
   prompt="Read this project and fill in the template below as its AGENTS.md. \
-Write only what an agent would otherwise guess wrong. State only what the files \
+Write only what an agent would otherwise guess wrong. State only what the \
+files \
 show, and keep the <placeholder> where they do not. Never copy secret values. \
 Describe the project, not the current state of this checkout. \
 Reply with the file content only, starting with its '# ' heading.
 
 $(<"${SOURCE_DIR}/AGENTS.md")"
-  draft="$(cd "${target}" && claude --print --restricted --strict-mcp-config --safe-mode \
+  draft="$(cd "${target}" && claude --print \
+    --restricted --strict-mcp-config --safe-mode \
     --tools "Read,Glob,Grep" --no-session-persistence <<<"${prompt}")" ||
     die "claude failed; AGENTS.md is the template: ${draft}"
   [[ "${draft}" == "# "* ]] ||
