@@ -1104,7 +1104,7 @@ The table uses Fable 5.2 (`claude-fable-5-2`), Opus 5.6 (`claude-opus-5-6`), Son
 5. **Risk raises the floor.** Security, money, data loss, concurrency, and safety-relevant code get High for design and review, regardless of size.
 6. **Size raises the floor for reasoning, not for typing.** A large but repetitive change (rename across 50 files) is Light or Standard. A 10-line change in a concurrency core is High.
 7. **Do not switch models mid-session without reason.** A switch discards the prompt cache and you pay to reload the context. Switch at phase boundaries, when you clear context anyway.
-8. **Tune effort before tier.** Raise reasoning effort on the same model first for a hard task, which is often cheaper.
+8. **Tune effort before tier.** Raise reasoning effort on the same model first for a hard task, which is often cheaper than moving up a tier.
    - Use low effort for lookups.
    - Set the effort of the `Agent` tool only when you intend to.
 9. **Set models in files, not by memory.** Set the project default in `.claude/settings.json` and agent models in agent front matter. Keep the subagent policy in `.claude/rules/workflow.md`.
@@ -1203,7 +1203,7 @@ flowchart TB
 ### Other specific rules
 
 1. **Plugins you do not use still cost tokens.**<br/>Disable plugins, skills, and MCP servers a project does not need.
-2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. Delete unused rules, because every import loads each session.
+2. **Keep always-loaded files small.**<br/>Keep `AGENTS.md` at about 60 lines. Delete unused rules, because they also load every session.
 3. **Reference files; do not paste them.**<br/>Say "read `docs/x.md`", not the content. Point at a log path instead of pasting the log.
 4. **Limit answer sizes in the prompt.**<br/>"Under 300 words", "findings only", "diff only, no explanation".
 5. **Look up code with `codegraph_explore` first.**<br/>If you must read a file, read the line range.
