@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+#
+# Purpose:     PostToolUse hook. Lints the file Claude just edited and feeds
+#              findings back to Claude so it fixes them before moving on.
+# Registered:  .claude/settings.json -> hooks.PostToolUse, matcher
+#              "Edit|MultiEdit|Write", timeout 120 s.
+# Responsibilities:
+#   - Map the edited file's extension to a fast linter in strict mode.
+#   - Skip silently when a linter is not installed or not applicable.
+#   Not responsible for: full builds, tests, or tsc (leave those to CI).
+# Dependencies: jq or python3 (parse hook JSON). Optional linters: ruff, mypy,
+#   clang-tidy, cargo clippy, project-local eslint, shellcheck, yamllint,
+#   markdownlint-cli2.
+# Constraints:
+#   - Reads hook JSON on stdin. Exit 0 = pass; exit 2 = stderr goes to Claude.
+#   - Must finish within the hook timeout; Rust lints the whole crate.
+
+set -euo pipefail
+
+# Exit code that makes Claude Code show stderr to Claude after a tool call.
+readonly EXIT_FEEDBACK=2
+# Directory holding compile_commands.json for clang-tidy. Override per repo.
+readonly CPP_BUILD_DIR="${CLAUDE_LINT_CPP_BUILD_DIR:-build}"
+# Project-local ESLint; a global one may not match the project's config.
+readonly ESLINT_BIN="node_modules/.bin/eslint"
+
+#######################################
+# Prints tool_input.file_path from the hook JSON.
+# Globals:   None
+# Arguments: None (reads JSON on stdin)
+# Outputs:   File path on stdout; empty when the tool has no file path.
+#######################################
+read_file_path() {
+  if has jq; then
+    jq -r '.tool_input.file_path // empty'
+  else
+    python3 -I -c 'import json, sys
+print(json.load(sys.stdin).get("tool_input", {}).get("file_path", ""))'
+  fi
+}
+
+#######################################
+# Reports whether a command is on PATH.
+# Arguments: $1 - command name.
+# Returns:   0 if found, 1 otherwise.
+#######################################
+has() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+#######################################
+# Runs every applicable linter on one file. Keeps going after a failure so
+# Claude sees all findings in one round.
+# Arguments: $1 - path of the edited file.
+# Outputs:   Linter diagnostics on stdout/stderr.
+# Returns:   0 when clean or skipped, 1 when any linter reported findings.
+#######################################
+lint_file() {
+  local -r file="$1"
+  local status=0
+
+  case "${file}" in
+    *.py | *.pyi)
+      if has ruff; then ruff check --quiet "${file}" || status=1; fi
+      if has mypy; then mypy --strict --no-error-summary "${file}" || status=1; fi
+      ;;
+    *.c | *.h | *.cc | *.cpp | *.cxx | *.hpp | *.hh | *.hxx)
+      # clang-tidy needs real compile flags; guessing them causes false errors.
+      if has clang-tidy && [[ -f "${CPP_BUILD_DIR}/compile_commands.json" ]]; then
+        clang-tidy --quiet --warnings-as-errors='*' -p "${CPP_BUILD_DIR}" "${file}" || status=1
+      fi
+      ;;
+    *.rs)
+      # Clippy cannot lint a single file; it checks the enclosing crate.
+      if has cargo; then cargo clippy --quiet --all-targets -- -D warnings || status=1; fi
+      ;;
+    *.js | *.mjs | *.cjs | *.jsx | *.ts | *.tsx | *.mts | *.cts)
+      if [[ -x "${ESLINT_BIN}" ]]; then "${ESLINT_BIN}" --max-warnings=0 "${file}" || status=1; fi
+      ;;
+    *.sh | *.bash)
+      if has shellcheck; then shellcheck "${file}" || status=1; fi
+      ;;
+    *.yaml | *.yml)
+      if has yamllint; then yamllint --strict "${file}" || status=1; fi
+      ;;
+    *.md)
+      if has markdownlint-cli2; then markdownlint-cli2 "${file}" || status=1; fi
+      ;;
+    *) ;;
+  esac
+  return "${status}"
+}
+
+#######################################
+# Entry point.
+# Globals:   CLAUDE_PROJECT_DIR (set by Claude Code)
+# Arguments: None
+# Returns:   0 on pass/skip; EXIT_FEEDBACK with findings on stderr.
+#######################################
+main() {
+  cd "${CLAUDE_PROJECT_DIR:-.}"
+  local file
+  file="$(read_file_path)"
+  [[ -n "${file}" && -f "${file}" ]] || return 0
+
+  local output
+  if ! output="$(lint_file "${file}" 2>&1)"; then
+    printf 'Lint findings in %s. Fix them before continuing:\n%s\n' "${file}" "${output}" >&2
+    return "${EXIT_FEEDBACK}"
+  fi
+}
+
+main "$@"
