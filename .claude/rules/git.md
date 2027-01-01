@@ -4,12 +4,14 @@
 - Every new change request gets its own branch, `features/<feature-name>`, from up-to-date `main`. Do not commit directly to `main`. The one exception is an empty initial commit in a new repository.
 - Delete a feature branch only after its pull request is merged.
 
-## Checkpoint commits
-- Use git as a backup: commit every small change on the feature branch without waiting to be asked. A checkpoint may be incomplete; start its subject with `wip:`.
-- Before pushing, offer to group the checkpoints into logical commits. Regroup only commits that were never pushed.
+## Backup commits
+- Use git as a backup: at the end of each turn that changes files, commit the work on the feature branch without waiting to be asked.
+- Every commit is complete and working: no partial change, known bug or failing check. If the work is not in that state, finish it or leave it uncommitted and say why.
+- Before a commit, the lint hook is clean, the relevant tests pass, and the related docs are updated.
+- Before pushing, offer to group the commits for better organization. Regroup only commits that were never pushed.
 
 ## Gates
-Checkpoints need no gates. Push only when the tip of the branch passes all of them.
+Push only when the tip of the branch passes all of them.
 
 1. Lint hook is clean.
 2. `superpowers:verification-before-completion`: relevant tests ran and their output shows success.

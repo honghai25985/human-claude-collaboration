@@ -412,7 +412,7 @@ flowchart TB
 | Update related `.md` docs in the same change | AI-led | `.claude/rules/git.md` |
 | Task review | AI-led | `superpowers:requesting-code-review`, against `.claude/rules` |
 | Stop and ask on conflicts with the spec, scope growth, or shortcuts touching safety, security, public API | Human-required | `.claude/rules/workflow.md` |
-| Read the diff, approve the push | Human-required | `.claude/rules/git.md`: explicit paths, group checkpoints first |
+| Read the diff, approve the push | Human-required | `.claude/rules/git.md`: explicit paths, offer to group commits first |
 
 For large plans, use `superpowers:subagent-driven-development`: a builder subagent implements one task and returns a receipt (files, tests run, verdict). Failures go through `superpowers:systematic-debugging`: find the root cause before editing; do not retry the same fix.
 
@@ -751,7 +751,7 @@ Source: the `.claude/` folder of this repository. Copy it into each project.
 | `rules/design.md` | Every session | Lean and clean design: build only what the task needs; functions of at most 40 lines, 3 nesting levels, 4 parameters, complexity 10; patterns only for a present force; no Singletons; delete dead code |
 | `rules/code-docs.md` | Every session | File header on every file; docs on every function and public API (params, return, errors, side effects); inline comments explain why, not what; no magic constants, units in names; strict mode, zero warnings, never suppress without a reason |
 | `rules/workflow.md` | Every session | One owner per phase, task sizing, stop-and-ask triggers, subagent models |
-| `rules/git.md` | Every session | A `features/<name>` branch per change; `wip:` checkpoint commits; push only when asked, lint-clean, tested and reviewed; offer tags at milestones; never `--no-verify`; one logical change per commit; stage explicit paths; update related docs in the same commit; Conventional Commits |
+| `rules/git.md` | Every session | A `features/<name>` branch per change; a complete, working commit at the end of each turn; push only when asked, lint-clean, tested and reviewed; offer tags at milestones; never `--no-verify`; one logical change per commit; stage explicit paths; update related docs in the same commit; Conventional Commits |
 | `rules/docs.md` | Only for `**/*.md` | Technical writing: plain English, evidence-based claims, fixed section order (TOC, Prerequisites, Assumptions), Mermaid rules, no AI mention |
 | `rules/config.md` | Only for `yaml, yml, toml, ini, cfg, conf, json` | Header block and comments on non-obvious keys; `yamllint --strict` |
 | `rules/python.md` | Only for `.py, .pyi` | Google docstrings; `mypy --strict`; `ruff` doc and complexity checks; no bare `except` |
@@ -936,7 +936,7 @@ flowchart TB
 | Ponytail prefers minimal comments; `code-docs.md` requires file headers and item docs | Ponytail decides what to build. `code-docs.md` decides how touched code is documented. Do not add code only to document it. Relax `code-docs.md` if the team finds it too heavy |
 | Ponytail allows trivial changes without tests; Superpowers TDD wants tests first | TDD for logic with branches, parsing, money, or security. One small check for trivial changes |
 | Brainstorming commits specs to `docs/superpowers/specs/` | Keep them there; reference them from `docs/requirements.md` |
-| Superpowers skills may suggest commits; `git.md` allows `wip:` checkpoints, and requires lint, tests and a clean review before a push | `git.md` wins |
+| Superpowers skills may suggest commits; `git.md` requires complete commits with clean lint and passing tests, and a clean review before a push | `git.md` wins |
 | `docs.md` forbids describing plans or ideas; vision, plans, and ADRs do | Apply `docs.md` to user-facing technical docs. Working documents are exempt |
 
 ## Need to Confirm
