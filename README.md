@@ -266,25 +266,33 @@ sequenceDiagram
     A->>A: failing test, smallest change, docs, hook, tests
     A->>A: commit, task review, fix blocking findings
   end
-  loop until the human approves
+  loop until the human approves and the gates pass
     A-->>H: diff, receipt, review results
     H->>A: changes, or approval to push
+    A->>A: fix and review, then verification and rules-reviewer
   end
-  A->>A: verification and rules-reviewer
   A->>CI: push and open the pull request
   Note over H,CI: Gate 5 - Machine plus Human
 
   Note over H,CI: Phase 6 Testing - AI primary
   A->>A: write integration tests from acceptance checks, commit
+  A->>A: task review, verification, rules-reviewer
   H->>A: push
   A->>CI: push, CI runs the full suite
   loop until CI is green and no defects remain
     CI-->>A: results
-    A->>A: subagent triages failures, fix as in Phase 5
-    A-->>H: coverage of must requirements, failure summary
-    H->>H: exploratory, hardware, UX testing
-    H->>A: findings to fix, then push
-    A->>CI: push the fixes
+    alt CI red
+      A->>A: subagent triages failures, fix as in Phase 5
+    else CI green
+      A-->>H: coverage of must requirements
+      H->>H: exploratory, hardware, UX testing
+      H->>A: findings to fix, if any
+    end
+    opt something was fixed
+      A->>A: task review, verification, rules-reviewer
+      H->>A: push
+      A->>CI: push the fixes
+    end
   end
   Note over H,CI: Gate 6 - Machine plus Human
 
@@ -294,8 +302,10 @@ sequenceDiagram
   H->>H: review intent and architecture fit
   loop until no open findings
     H->>A: fix, decline with a reason, or file an issue
-    A->>A: verify, fix, test, task review, rules-reviewer
+    A->>A: verify, fix, test, task review, verification, rules-reviewer
     A-->>H: result
+    H->>A: push
+    A->>CI: push the fixes
   end
   H->>H: merge on GitHub and accept ownership
   A->>A: delete the branch, sync main
@@ -307,13 +317,19 @@ sequenceDiagram
   H->>H: write rollback plan
   H->>CI: deploy to staging and smoke test
   H->>H: verify behavior
-  H->>CI: approve and deploy to production
-  opt staging or production fails
-    H->>CI: roll back if deployed, return to Phase 5
+  alt staging fails
+    H->>A: return to Phase 5
+  else staging verified
+    H->>CI: approve and deploy to production
+    alt production unhealthy
+      H->>CI: roll back
+      H->>A: return to Phase 5
+    else healthy
+      A-->>H: post-release summary, proposed rule updates
+      H->>A: approve or reject updates
+      Note over H,CI: Gate 8 - Human
+    end
   end
-  A-->>H: post-release summary, proposed rule updates
-  H->>A: approve or reject updates
-  Note over H,CI: Gate 8 - Human
 ```
 
 > [!TIP]
@@ -638,7 +654,7 @@ Use when: The context is nearly full but the goal is unchanged. At a task bounda
 *Final*
 
 ```text
-Use `superpowers:verification-before-completion`: run the tests, then `superpowers:requesting-code-review`. If there are no blocking findings, commit with a Conventional Commit message ending in `Refs: REQ-012`. Do not push until I say so.
+Use `superpowers:verification-before-completion`: run the tests and commit with a Conventional Commit message ending in `Refs: REQ-012`. Then use `superpowers:requesting-code-review`, fix blocking findings and commit again. Do not push until I say so.
 ```
 
 ### Phase 6: Testing (AI primary)
@@ -651,7 +667,7 @@ flowchart TB
   I --> CI[CI: full suite, static analysis, security scan]
   CI -- red --> T[Claude: subagent triage of failing test, cause, file and line]
   T --> FIX[Claude: fix as in Phase 5]
-  FIX --> CI
+  FIX -- gates pass, human asks, push --> CI
   CI -- green --> M{Every must REQ has a test?}
   M -- no --> W[Claude: write the missing test]
   W --> CI
@@ -708,7 +724,7 @@ Review runs in layers, from the cheapest to the most costly.
 ```mermaid
 flowchart TB
   L1[1 Lint hook: style, types, strict mode] --> L2["2 Task review after each task: over-engineering, dead code, doc rules, stale docs"]
-  L2 --> PR[Claude: push and open PR when the human asks]
+  L2 --> PR[Claude: push and open the PR if not open, when the human asks]
   PR --> L3[3 /code-review once per PR: logic bugs, edge cases]
   L3 --> L4[4 Human review: intent, architecture fit, requirement match]
   L4 --> D{Open findings?}
@@ -968,7 +984,7 @@ flowchart TB
   Q[New piece of knowledge or behavior] --> K{Would Claude get it wrong without it?}
   K -- no --> X[Do not write it]
   K -- yes --> A{Must happen every time, with no exceptions?}
-  A -- yes --> HK[Hook in settings.json]
+  A -- yes --> HK["Hook in settings.json, or settings.local.json if private"]
   A -- no --> C{Private to this machine?}
   C -- yes --> LOC[CLAUDE.local.md]
   C -- no --> D{Only for some file types?}
